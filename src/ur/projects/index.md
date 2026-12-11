@@ -8,10 +8,10 @@
     "summary": "Markdown اور MiniJinja سے کثیر لسانی اسٹیٹک سائٹس اور لنکس اور تراجم کی جانچ۔"
   },
   {
-    "name": "Sanqi",
+    "name": "Xieqi",
     "relevance": 60,
-    "slug": "sanqi",
-    "summary": "Sanqi (三棋) بورڈ گیم کا Rust انجن، موبائل یا کمانڈ لائن پر کھیلنے کے لیے۔"
+    "slug": "xieqi",
+    "summary": "Xieqi (协棋) بورڈ گیم کا Rust انجن، موبائل یا کمانڈ لائن پر کھیلنے کے لیے۔"
   },
   {
     "name": "Rimbun",
@@ -46,7 +46,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 

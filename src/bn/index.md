@@ -8,7 +8,7 @@
 
 চলুন, আমাদের প্রকল্পগুলো একনজরে দেখে নিই।
 
-শুরু করুন [Ryllis](projects/ryllis.html) দিয়ে, যে Markdown টুল দিয়ে এই সাইট বানানো হয়েছে। [Sanqi](projects/sanqi.html) খেলুন কম্পিউটারের বিরুদ্ধে, [Rimbun](projects/rimbun.html)-এ বিকল্প খসড়া তুলনা করুন বা ব্রাউজার গেম [Spreat](projects/spreat.html)-এ শৃঙ্খল বিক্রিয়া ঘটান।
+শুরু করুন [Ryllis](projects/ryllis.html) দিয়ে, যে Markdown টুল দিয়ে এই সাইট বানানো হয়েছে। [Xieqi](projects/xieqi.html) খেলুন কম্পিউটারের বিরুদ্ধে, [Rimbun](projects/rimbun.html)-এ বিকল্প খসড়া তুলনা করুন বা ব্রাউজার গেম [Spreat](projects/spreat.html)-এ শৃঙ্খল বিক্রিয়া ঘটান।
 
 [Mehrkat](projects/mehrkat.html) উৎসসহ শেয়ারবাজারের খবর সংক্ষেপে তুলে ধরে। [Slofox](projects/slofox.html) ভার্চুয়াল স্টুডিওতে দুই অ্যানিমেটেড উপস্থাপকের কথোপকথন সাজায়। [TrayStack](projects/traystack.html) চুক্তির অংশ খুঁজে পর্যালোচনা করতে সাহায্য করে।
 

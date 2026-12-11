@@ -2,3 +2,7 @@ source = "."
 template = "page.html"
 default_language = "en"
 assets = ["assets"]
+
+[[redirects]]
+from="projects/sanqi.html"
+to="projects/xieqi.html"

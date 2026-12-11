@@ -1,0 +1,18 @@
+# Xieqi![](/assets/xieqi/app-icon.svg)
+
+El motor Rust aplica las reglas al juego de línea de comandos y al prototipo móvil de Flutter. Cada bando puede estar a cargo de una persona o del ordenador, para jugar en pareja o practicar a solas.
+
+El prototipo móvil muestra ejemplos de jugadas y vistas previas de las piezas de apoyo, y permite deshacer movimientos. Las partidas se guardan y restauran como texto de jugadas. Las reglas están disponibles en varios idiomas.
+
+Estamos preparando el lanzamiento de Xieqi para Android y iPhone.
+
+## Capturas de pantalla
+
+[![Tablero al inicio de una partida](/assets/xieqi/es/01-opening.jpg)](/assets/xieqi/es/01-opening.jpg)
+[![Ejemplo de jugada](/assets/xieqi/es/02-example-move.jpg)](/assets/xieqi/es/02-example-move.jpg)
+[![Jugada del ordenador](/assets/xieqi/es/03-computer-move.jpg)](/assets/xieqi/es/03-computer-move.jpg)
+[![Pantalla de fin de partida](/assets/xieqi/es/04-game-over.jpg)](/assets/xieqi/es/04-game-over.jpg)
+
+[Código fuente en GitHub](https://github.com/curoli/xieqi)
+
+[Proyectos](./)

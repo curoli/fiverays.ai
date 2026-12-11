@@ -8,10 +8,10 @@
     "summary": "Générateur de sites statiques multilingues à partir de Markdown et MiniJinja, avec vérification des liens et des traductions."
   },
   {
-    "name": "Sanqi",
+    "name": "Xieqi",
     "relevance": 60,
-    "slug": "sanqi",
-    "summary": "Moteur Rust du jeu Sanqi (三棋), jouable sur mobile ou en ligne de commande, contre une personne ou l’ordinateur."
+    "slug": "xieqi",
+    "summary": "Moteur Rust du jeu Xieqi (协棋), jouable sur mobile ou en ligne de commande, contre une personne ou l’ordinateur."
   },
   {
     "name": "Rimbun",
@@ -46,7 +46,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 

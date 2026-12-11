@@ -5,8 +5,8 @@
 {% set projects = [
     { "name": "Ryllis", "relevance": 70, "slug": "ryllis",
       "summary": "Ryllis erzeugt mehrsprachige statische Websites aus Markdown und MiniJinja. Es ordnet Übersetzungen anhand ihrer Dateipfade zu, prüft Links und meldet fehlende Übersetzungen vor der Veröffentlichung." },
-    { "name": "Sanqi", "relevance": 60, "slug": "sanqi",
-      "summary": "Sanqi ist eine in Rust entwickelte Engine für das Brettspiel Sanqi (三棋). Im mehrsprachigen Mobilprototyp und auf der Kommandozeile können Menschen oder der Computer die beiden Seiten übernehmen." },
+    { "name": "Xieqi", "relevance": 60, "slug": "xieqi",
+      "summary": "Xieqi ist eine in Rust entwickelte Engine für das Brettspiel Xieqi (协棋). Im mehrsprachigen Mobilprototyp und auf der Kommandozeile können Menschen oder der Computer die beiden Seiten übernehmen." },
     { "name": "Rimbun", "relevance": 50, "slug": "rimbun",
       "summary": "Rimbun ist eine experimentelle Plattform zum gemeinsamen Schreiben. Leser können eine Hauptfassung ansehen und veröffentlichte Alternativen Abschnitt für Abschnitt vergleichen." },
     { "name": "Spreat", "relevance": 40, "slug": "spreat",
@@ -20,7 +20,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 
