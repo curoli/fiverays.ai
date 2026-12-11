@@ -8,10 +8,10 @@
     "summary": "Markdown ve MiniJinja ile çok dilli statik siteler oluşturur ve bağlantılarla çevirileri denetler."
   },
   {
-    "name": "Sanqi",
+    "name": "Xieqi",
     "relevance": 60,
-    "slug": "sanqi",
-    "summary": "Mobil prototipten veya komut satırından oynanan Sanqi (三棋) için Rust motoru."
+    "slug": "xieqi",
+    "summary": "Mobil prototipten veya komut satırından oynanan Xieqi (协棋) için Rust motoru."
   },
   {
     "name": "Rimbun",
@@ -46,7 +46,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 

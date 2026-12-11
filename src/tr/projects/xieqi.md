@@ -1,0 +1,18 @@
+# Xieqi![](/assets/xieqi/app-icon.svg)
+
+Rust motoru, komut satırı oyununa ve Flutter mobil prototipine aynı kuralları uygular. Her tarafı bir insan veya bilgisayar oynayabilir.
+
+Mobil prototip örnek hamleleri ve destek taşlarını gösterir, hamleleri geri alır ve oyunları hamle metni olarak kaydedip geri yükler. Kurallar depoda birden çok dilde bulunur.
+
+Xieqi’yi Android ve iPhone için yayımlamaya hazırlanıyoruz.
+
+## Ekran görüntüleri
+
+[![Oyunun başlangıcındaki tahta](/assets/xieqi/tr/01-opening.jpg)](/assets/xieqi/tr/01-opening.jpg)
+[![Örnek hamle](/assets/xieqi/tr/02-example-move.jpg)](/assets/xieqi/tr/02-example-move.jpg)
+[![Bilgisayarın hamlesi](/assets/xieqi/tr/03-computer-move.jpg)](/assets/xieqi/tr/03-computer-move.jpg)
+[![Oyun sonu ekranı](/assets/xieqi/tr/04-game-over.jpg)](/assets/xieqi/tr/04-game-over.jpg)
+
+[GitHub’da kaynak kodu](https://github.com/curoli/xieqi)
+
+[Projeler](./)

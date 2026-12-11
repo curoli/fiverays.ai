@@ -97,7 +97,7 @@
 
     p, ul { margin: 0 0 1rem; max-width: 65ch; }
     main img { max-inline-size: 100%; block-size: auto; }
-    main :is(h1, h2) img:is([src^="/assets/projects/"], [src="/assets/sanqi/app-icon.svg"]) {
+    main :is(h1, h2) img:is([src^="/assets/projects/"], [src="/assets/xieqi/app-icon.svg"]) {
       inline-size: 1em;
       block-size: 1em;
       object-fit: contain;
@@ -105,25 +105,16 @@
       vertical-align: -.1em;
       border-radius: .15em;
     }
-    main p:has(> img[src^="/assets/sanqi/"][src$="/feature-graphic.png"]),
-    main p:has(> a[href^="/assets/sanqi/"][href$="/01-opening.png"]) {
+    main p:has(> a[href^="/assets/xieqi/"][href$="/01-opening.jpg"]) {
       max-inline-size: 52rem;
-    }
-    main img[src^="/assets/sanqi/"][src$="/feature-graphic.png"] {
-      display: block;
-      inline-size: 100%;
-      aspect-ratio: auto 1024 / 500;
-      border-radius: .5rem;
-    }
-    main p:has(> a[href^="/assets/sanqi/"][href$="/01-opening.png"]) {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
       gap: .75rem;
     }
-    main a[href^="/assets/sanqi/"][href$=".png"] img {
+    main a[href^="/assets/xieqi/"][href$=".jpg"] img {
       display: block;
       inline-size: 100%;
-      aspect-ratio: auto 1080 / 2340;
+      aspect-ratio: auto 660 / 1434;
       border-radius: .35rem;
     }
     main img[src="/assets/oliver.jpg"] {

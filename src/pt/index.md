@@ -8,7 +8,7 @@
 
 Eis uma breve visita guiada pelos nossos projetos.
 
-Comece pelo [Ryllis](projects/ryllis.html), o gerador de sítios em Markdown que usamos aqui. Jogue [Sanqi](projects/sanqi.html) contra o computador, compare rascunhos no [Rimbun](projects/rimbun.html) ou provoque reações em cadeia no jogo de navegador [Spreat](projects/spreat.html).
+Comece pelo [Ryllis](projects/ryllis.html), o gerador de sítios em Markdown que usamos aqui. Jogue [Xieqi](projects/xieqi.html) contra o computador, compare rascunhos no [Rimbun](projects/rimbun.html) ou provoque reações em cadeia no jogo de navegador [Spreat](projects/spreat.html).
 
 O [Mehrkat](projects/mehrkat.html) reúne notícias da bolsa com as respetivas fontes. O [Slofox](projects/slofox.html) encena conversas num estúdio virtual com dois apresentadores animados. O [TrayStack](projects/traystack.html) ajuda a encontrar e rever excertos de contratos.
 

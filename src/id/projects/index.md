@@ -8,10 +8,10 @@
     "summary": "Generator situs statis multibahasa berbasis Markdown dan MiniJinja dengan pemeriksaan tautan dan terjemahan."
   },
   {
-    "name": "Sanqi",
+    "name": "Xieqi",
     "relevance": 60,
-    "slug": "sanqi",
-    "summary": "Mesin Rust untuk gim papan Sanqi (三棋) di perangkat seluler atau baris perintah."
+    "slug": "xieqi",
+    "summary": "Mesin Rust untuk gim papan Xieqi (协棋) di perangkat seluler atau baris perintah."
   },
   {
     "name": "Rimbun",
@@ -46,7 +46,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 

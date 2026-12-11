@@ -8,10 +8,10 @@
     "summary": "从 Markdown 和 MiniJinja 生成多语言静态站点，可检查链接和缺失译文。"
   },
   {
-    "name": "Sanqi",
+    "name": "Xieqi",
     "relevance": 60,
-    "slug": "sanqi",
-    "summary": "用 Rust 实现的三棋引擎，可在移动端或命令行中与真人或电脑对弈。"
+    "slug": "xieqi",
+    "summary": "用 Rust 实现的协棋引擎，可在移动端或命令行中与真人或电脑对弈。"
   },
   {
     "name": "Rimbun",
@@ -46,7 +46,7 @@
 ] %}
 
 {% for project in projects | sort(attribute="relevance", reverse=true) %}
-## [{{ project.name }}![]({% if project.slug == "sanqi" %}/assets/sanqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
+## [{{ project.name }}![]({% if project.slug == "xieqi" %}/assets/xieqi/app-icon.svg{% elif project.slug == "ryllis" %}/assets/projects/ryllis.png{% else %}/assets/projects/{{ project.slug }}.svg{% endif %})]({{ project.slug }}.html)
 
 {{ project.summary }}
 
