@@ -15,4 +15,8 @@
 
 [الشيفرة المصدرية على GitHub](https://github.com/curoli/xieqi)
 
+## الدعم
+
+إذا كانت لديك أسئلة حول Xieqi، أو واجهت مشكلة، أو أردت اقتراح تحسين، فراسلنا عبر البريد الإلكتروني: [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)
+
 [المشاريع](./)

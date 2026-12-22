@@ -15,4 +15,8 @@ Rust 引擎为命令行版和 Flutter 移动原型提供规则。双方均可由
 
 [在 GitHub 查看源代码](https://github.com/curoli/xieqi)
 
+## 支持
+
+如有关于协棋（Xieqi）的问题、故障反馈或改进建议，请发送电子邮件至：[xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)。
+
 [项目](./)

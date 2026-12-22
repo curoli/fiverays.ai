@@ -15,4 +15,8 @@ Estamos a preparar o lançamento de Xieqi para Android e iPhone.
 
 [Código-fonte no GitHub](https://github.com/curoli/xieqi)
 
+## Apoio
+
+Para perguntas sobre Xieqi, comunicar problemas ou sugerir melhorias, envie-nos um e-mail para [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai).
+
 [Projetos](./)

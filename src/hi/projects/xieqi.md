@@ -15,4 +15,8 @@ Rust इंजन कमांड लाइन गेम और Flutter मो�
 
 [GitHub पर सोर्स कोड](https://github.com/curoli/xieqi)
 
+## सहायता
+
+Xieqi के बारे में सवाल, समस्या या सुधार का सुझाव होने पर हमें ईमेल करें: [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)
+
 [परियोजनाएँ](./)
