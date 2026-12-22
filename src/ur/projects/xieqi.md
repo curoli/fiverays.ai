@@ -15,4 +15,8 @@ Rust انجن کمانڈ لائن گیم اور Flutter کے موبائل پرو
 
 [GitHub پر سورس کوڈ](https://github.com/curoli/xieqi)
 
+## معاونت
+
+Xieqi کے بارے میں کسی سوال، مسئلے یا بہتری کی تجویز کے لیے ہمیں اس ای میل پتے پر لکھیں: [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)
+
 [منصوبے](./)

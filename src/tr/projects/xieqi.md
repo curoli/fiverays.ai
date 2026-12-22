@@ -15,4 +15,8 @@ Xieqi’yi Android ve iPhone için yayımlamaya hazırlanıyoruz.
 
 [GitHub’da kaynak kodu](https://github.com/curoli/xieqi)
 
+## Destek
+
+Xieqi hakkında sorularınız, hata bildirimleriniz veya iyileştirme önerileriniz varsa bize e-posta gönderin: [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)
+
 [Projeler](./)

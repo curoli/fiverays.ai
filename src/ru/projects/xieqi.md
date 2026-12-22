@@ -15,4 +15,8 @@
 
 [Исходный код на GitHub](https://github.com/curoli/xieqi)
 
+## Поддержка
+
+Если у вас есть вопросы о Xieqi, вы столкнулись с проблемой или хотите предложить улучшение, напишите нам на [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai).
+
 [Проекты](./)

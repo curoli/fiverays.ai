@@ -15,4 +15,8 @@ Android と iPhone 向けに协棋（Xieqi）の公開を準備しています�
 
 [GitHubでソースコードを見る](https://github.com/curoli/xieqi)
 
+## サポート
+
+协棋（Xieqi）に関するご質問、不具合の報告、改善のご提案は、以下のメールアドレスまでお寄せください。[xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)。
+
 [プロジェクト](./)

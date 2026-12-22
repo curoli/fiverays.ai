@@ -15,4 +15,8 @@ Rust ইঞ্জিন কমান্ড লাইনের গেম ও Flut
 
 [GitHub-এ সোর্স কোড](https://github.com/curoli/xieqi)
 
+## সহায়তা
+
+Xieqi সম্পর্কে কোনো প্রশ্ন, সমস্যা বা উন্নতির পরামর্শ থাকলে আমাদের ইমেইল করুন: [xieqi@fiverays.ai](mailto:xieqi@fiverays.ai)
+
 [প্রকল্প](./)
