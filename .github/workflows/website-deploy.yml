@@ -1,0 +1,147 @@
+name: Deploy website to pioneer
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Exact reviewed main commit (40 lowercase hex digits)
+        required: true
+        type: string
+      mode:
+        description: Verify on EC2 without publishing, or publish
+        required: true
+        type: choice
+        default: verify
+        options: [verify, deploy]
+permissions: {}
+concurrency:
+  group: fiverays-production-deploy
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Require exact current reviewed main revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$REVISION" =~ ^[0-9a-f]{40}$ && "$REVISION" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Ryllis release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=ryllis-v0.1.0-x86_64-unknown-linux-musl.tar.gz
+          curl --fail --silent --show-error --location --retry 3 "https://github.com/curoli/ryllis/releases/download/v0.1.0/$archive" -o "$archive"
+          echo "d66ca13eafd2591656263c42a5da61023995fcbcf58d1ddae7b853086d5d80a6  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" ryllis-v0.1.0-x86_64-unknown-linux-musl/ryllis
+      - name: Build, test and package exact source
+        id: package
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s deploy -p 'test_*.py'
+          bash deploy/build-release.sh "$RUNNER_TEMP/ryllis-v0.1.0-x86_64-unknown-linux-musl/ryllis" "$RUNNER_TEMP/release"
+          test "$(cat "$RUNNER_TEMP/release/revision.txt")" = "$GITHUB_SHA"
+          tar --format=ustar -C "$RUNNER_TEMP/release" -czf "$RUNNER_TEMP/website.tar.gz" site routes.json redirects.caddy revision.txt
+          test "$(stat -c %s "$RUNNER_TEMP/website.tar.gz")" -le 67108864
+          echo "artifact_name=website-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum "$RUNNER_TEMP/website.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: ${{ runner.temp }}/website.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+  transfer:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      REVISION: ${{ inputs.revision }}
+      MODE: ${{ inputs.mode }}
+      DIGEST: ${{ needs.build.outputs.digest }}
+      BUCKET: ${{ vars.DEPLOY_BUCKET }}
+      INSTANCE: ${{ vars.DEPLOY_INSTANCE }}
+      DOCUMENT: ${{ vars.DEPLOY_DOCUMENT }}
+      AWS_REGION: eu-central-1
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: ${{ runner.temp }}/transfer
+      - name: Check archive and committed revision before AWS auth
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$REVISION" == "$GITHUB_SHA" && "$DIGEST" =~ ^[a-f0-9]{64}$ && "$MODE" =~ ^(verify|deploy)$ ]]
+          [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9-]{2,62}$ && "$INSTANCE" =~ ^i-[a-f0-9]{17}$ && "$DOCUMENT" == FiveRaysWebsiteDeploy ]]
+          echo "$DIGEST  $RUNNER_TEMP/transfer/website.tar.gz" | sha256sum --check --strict
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-central-1
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          role-duration-seconds: 900
+          role-session-name: fiverays-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+      - name: Transfer archive and invoke only the fixed deployment document
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$REVISION" || { echo 'main advanced; dispatch the new reviewed commit.' >&2; exit 1; }
+          job_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          key="builds/$REVISION/$DIGEST.tar.gz"
+          aws s3api put-object --bucket "$BUCKET" --key "$key" --body "$RUNNER_TEMP/transfer/website.tar.gz" --server-side-encryption AES256 --query ETag --output text
+          params=$(jq -cn --arg revision "$REVISION" --arg digest "$DIGEST" --arg mode "$MODE" --arg job "$job_id" '{Revision:[$revision],Digest:[$digest],Mode:[$mode],Job:[$job]}')
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$REVISION" || { echo 'main advanced during transfer; no deployment sent.' >&2; exit 1; }
+          aws ssm send-command --region "$AWS_REGION" --instance-ids "$INSTANCE" --document-name "$DOCUMENT" --document-version '1' --parameters "$params" --timeout-seconds 120 --query Command.CommandId --output text
+          # The EC2 role writes a minimal, per-run receipt; the CI role cannot read arbitrary SSM logs.
+          for attempt in $(seq 1 110); do
+            if aws s3api get-object --bucket "$BUCKET" --key "reports/$job_id.json" "$RUNNER_TEMP/receipt.json" >/dev/null 2>&1; then
+              jq -e --arg revision "$REVISION" --arg digest "$DIGEST" --arg mode "$MODE" --arg job "$job_id" '.revision == $revision and .digest == $digest and .mode == $mode and .job == $job' "$RUNNER_TEMP/receipt.json" >/dev/null
+              cat "$RUNNER_TEMP/receipt.json"
+              jq -e '.status == "success"' "$RUNNER_TEMP/receipt.json" >/dev/null
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'No matching verified deployment receipt received. Inspect the SSM invocation as an administrator.' >&2
+          exit 1
+  public-check:
+    if: inputs.mode == 'deploy'
+    needs: [build, transfer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: ${{ runner.temp }}/public-check
+      - name: Compare live HTTPS pages to the reviewed artifact
+        run: |
+          set -euo pipefail
+          echo "$DIGEST  $RUNNER_TEMP/public-check/website.tar.gz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/check-site"
+          tar -xzf "$RUNNER_TEMP/public-check/website.tar.gz" -C "$RUNNER_TEMP/check-site"
+          python3 deploy/check-live.py "$RUNNER_TEMP/check-site/site"
