@@ -82,7 +82,7 @@ One-time administrator setup (performed outside the workflow):
   root-owned and non-writable by ordinary users under
   `/usr/local/lib/fiverays-deploy/`. Create root-only `/var/lib/fiverays-deploy/`
   and `/etc/fiverays-deploy.json` containing `bucket` and the exact instance
-  STS assumed-role session ARN prefix (`arn:aws:sts::<account>:assumed-role/<role-name>/`, including the trailing slash; key `instance_role_arn_prefix`). Install `deploy/ssm-document.json`
+  STS assumed-role session ARN prefix (`arn:aws:sts::<account>:assumed-role/<role-name>/`, including the trailing slash; key `instance_role_arn_prefix`), plus `caddyfile_sha256`, the administrator-verified SHA-256 of the current Caddyfile. Install `deploy/ssm-document.json`
   as a private **Command** document named `FiveRaysWebsiteDeploy`, version 1.
   The document passes strictly validated parameters via SSM environment-variable
   interpolation and invokes only the installed fixed entrypoint. Never update
@@ -90,7 +90,7 @@ One-time administrator setup (performed outside the workflow):
   to the deployment machinery separately before an administrator installs them.
 - Host layout assumes `/var/www/fiverays` is the Caddy static root and the
   root-owned `/etc/caddy/fiverays-xieqi-redirects.caddy` has two imports in
-  `/etc/caddy/Caddyfile`. A mismatched layout aborts rather than guessing.
+  `/etc/caddy/Caddyfile`. The fixed helper verifies the exact approved host groups and both active Caddy document roots through the local read-only admin API. A changed Caddyfile fingerprint or mismatched layout aborts until an administrator reviews it.
 
 On the host, archive size, SHA-256, exact revision, USTAR entries, manifest
 coverage and independently rendered literal redirects are validated. No archive

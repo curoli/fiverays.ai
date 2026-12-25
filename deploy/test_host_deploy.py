@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import io
 import json
@@ -50,7 +51,7 @@ class HostValidation(unittest.TestCase):
         self.assertEqual(m.validate(stage, REVISION), (self.release / 'redirects.caddy').read_bytes())
 
     def test_invalid_tar_members(self):
-        for name, kind in [('site/../../escape', tarfile.REGTYPE), ('/absolute', tarfile.REGTYPE), ('site/link', tarfile.SYMTYPE), ('script.py', tarfile.REGTYPE), ('site/pipe', tarfile.FIFOTYPE)]:
+        for name, kind in [('site/../../escape', tarfile.REGTYPE), ('/absolute', tarfile.REGTYPE), ('site/link', tarfile.SYMTYPE), ('script.py', tarfile.REGTYPE), ('site/pipe', tarfile.FIFOTYPE), ('site/' + 'a/' * 12 + 'b', tarfile.REGTYPE)]:
             with self.subTest(name=name):
                 archive = self.root / 'bad.tar.gz'
                 member = tarfile.TarInfo(name)
@@ -83,7 +84,7 @@ class HostValidation(unittest.TestCase):
         caddy.write_text(f'fiverays.ai {{\n  import {include}\n}}\nother.example {{\n  # import {include}\n}}\n')
         with patch.object(m, 'CADDY', caddy), patch.object(m, 'REDIRECTS', include), patch.object(m, 'run') as command:
             with self.assertRaises(ValueError):
-                m.validate_caddy(b'old')
+                m.validate_caddy(b'old', hashlib.sha256(caddy.read_bytes()).hexdigest())
             command.assert_not_called()
 
     def test_wrong_commit(self):

@@ -29,6 +29,9 @@ REGION = 'eu-central-1'
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_TOTAL = 256 * 1024 * 1024
 MAX_FILES = 10000
+MAX_DIRS = 2000
+MAX_PATH_DEPTH = 10
+APPROVED_HOST_GROUPS = {frozenset(("fiverays.ai", "www.fiverays.ai", "fiverays-ai.com", "www.fiverays-ai.com", "fiverays-ai.org", "www.fiverays-ai.org")), frozenset(("fiverays-ai.de", "www.fiverays-ai.de"))}
 MAX_MANIFEST = 2 * 1024 * 1024
 MAX_REDIRECTS = 1000
 KEEP_BACKUPS = 2
@@ -53,7 +56,15 @@ def safe_url(value):
 
 
 def extract(archive, target):
-    seen, total = set(), 0
+    seen, total, dirs = set(), 0, set()
+    def make_dirs(parts):
+        for depth in range(1, len(parts) + 1):
+            rel = tuple(parts[:depth])
+            if rel not in dirs:
+                if len(dirs) >= MAX_DIRS:
+                    raise ValueError('too many archive directories')
+                target.joinpath(*rel).mkdir(exist_ok=True, mode=0o755)
+                dirs.add(rel)
     # Read USTAR headers directly. Reject PAX/GNU extension records before
     # tarfile can expand attacker-controlled metadata; bound every read.
     with gzip.open(archive, 'rb') as stream:
@@ -71,21 +82,21 @@ def extract(archive, target):
             p = PurePosixPath(raw)
             if raw != str(p) or p.is_absolute() or any(x in ('.', '..') for x in p.parts) or '\\' in raw or any(ord(c) < 32 for c in raw):
                 raise ValueError('unsafe archive path')
-            if not p.parts or (p.parts[0] != 'site' and raw not in REQUIRED):
+            if not p.parts or len(p.parts) > MAX_PATH_DEPTH or len(raw.encode('utf-8')) > 512 or (p.parts[0] != 'site' and raw not in REQUIRED):
                 raise ValueError('unexpected archive member')
             if raw in seen or len(seen) >= MAX_FILES:
                 raise ValueError('duplicate or excessive archive members')
             seen.add(raw)
             dst = target.joinpath(*p.parts)
             if member.type == tarfile.DIRTYPE and p.parts[0] == 'site' and member.size == 0:
-                dst.mkdir(parents=True, exist_ok=True, mode=0o755)
+                make_dirs(p.parts)
                 continue
             if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or raw == 'site' or member.size < 0:
                 raise ValueError('non-regular archive member')
             total += member.size
             if total > MAX_TOTAL or member.size > (MAX_MANIFEST if raw in REQUIRED else MAX_ARCHIVE):
                 raise ValueError('archive expansion exceeds limit')
-            dst.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+            make_dirs(p.parts[:-1])
             with dst.open('xb') as out:
                 remaining = member.size
                 while remaining:
@@ -177,35 +188,67 @@ def atomic_write(path, data):
         tmp.unlink(missing_ok=True)
 
 
-def validate_caddy(redirects):
+def require_active_roots():
+    url = 'http://127.0.0.1:2019/config/apps/http/servers'
+    data = subprocess.check_output(['/usr/bin/curl', '--fail', '--silent', '--show-error', '--noproxy', '*', '--max-time', '3', url], timeout=4)
+    if len(data) > 1024 * 1024:
+        raise ValueError('unexpectedly large Caddy configuration')
+    servers = json.loads(data)
+    def roots(value):
+        if isinstance(value, dict):
+            if value.get('handler') == 'vars' and 'root' in value:
+                yield value['root']
+            for child in value.values():
+                yield from roots(child)
+        elif isinstance(value, list):
+            for child in value:
+                yield from roots(child)
+    groups = []
+    for server in servers.values():
+        for route in server.get('routes', []):
+            for matcher in route.get('match', []):
+                if matcher.get('host'):
+                    group = frozenset(matcher['host'])
+                    if group in APPROVED_HOST_GROUPS and list(roots(route)) == [str(LIVE)]:
+                        groups.append(group)
+    if len(groups) != 2 or set(groups) != APPROVED_HOST_GROUPS:
+        raise ValueError('live Caddy document roots do not match approved hosts and path')
+
+
+def validate_caddy(redirects, approved_sha):
     original = CADDY.read_bytes()
-    # Confirm two distinct active, site-scoped import directives, not comments.
+    if hashlib.sha256(original).hexdigest() != approved_sha:
+        raise ValueError('Caddyfile changed since administrator approval')
+    # The administrator-approved config has exactly these active site-scoped imports
+    # and roots. Refuse changed layouts instead of interpreting arbitrary Caddyfile syntax.
     pattern = re.compile(rb'^\s+import[ \t]+' + re.escape(os.fsencode(REDIRECTS)) + rb'[ \t]*(?:#.*)?$')
     site = None
     scopes = []
+    root_scopes = []
     for line in original.splitlines():
         if line.startswith(b'#') or not line.strip():
             continue
         if not line.startswith((b' ', b'\t')) and line.rstrip().endswith(b'{'):
-            site = line.strip()
+            site = frozenset(s.strip() for s in line.decode().rstrip().removesuffix('{').split(','))
         if line.strip() == b'}' and not line.startswith((b' ', b'\t')):
             site = None
         if pattern.fullmatch(line):
-            if site is None:
-                raise ValueError('unscoped Caddy import')
             scopes.append(site)
-    if len(scopes) != 2 or len(set(scopes)) != 2 or not any(b'fiverays.ai' in scope for scope in scopes):
-        raise ValueError('unexpected Caddy import layout; administrator review required')
+        if line.split() == [b'root', b'*', os.fsencode(LIVE)]:
+            root_scopes.append(site)
+    if len(scopes) != 2 or set(scopes) != APPROVED_HOST_GROUPS or len(root_scopes) != 2 or set(root_scopes) != APPROVED_HOST_GROUPS:
+        raise ValueError('unexpected Caddy import or root layout; administrator review required')
+    require_active_roots()
     if redirects == REDIRECTS.read_bytes():
         run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
         return original
-    with tempfile.TemporaryDirectory(prefix='.fiverays-check-', dir=CADDY.parent) as tmp:
-        temp = Path(tmp)
-        inc = temp / 'redirects.caddy'
-        inc.write_bytes(redirects)
-        cfg = temp / 'Caddyfile'
-        cfg.write_bytes(original.replace(os.fsencode(REDIRECTS), os.fsencode(inc)))
-        run(['/usr/bin/caddy', 'validate', '--config', str(cfg), '--adapter', 'caddyfile'])
+    # Keep candidate Caddyfile in the original directory so relative imports resolve identically.
+    with tempfile.NamedTemporaryFile(prefix='.fiverays-candidate-redirects-', dir=CADDY.parent) as inc, tempfile.NamedTemporaryFile(prefix='.fiverays-candidate-config-', dir=CADDY.parent) as cfg:
+        inc.write(redirects)
+        inc.flush()
+        cfg.write(original.replace(os.fsencode(REDIRECTS), os.fsencode(inc.name)))
+        cfg.flush()
+        run(['/usr/bin/caddy', 'validate', '--config', cfg.name, '--adapter', 'caddyfile'])
     return original
 
 
@@ -258,6 +301,9 @@ def promote(target, redirects, original, health):
             run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
             run(['/usr/bin/systemctl', 'reload', 'caddy'])
         health(LIVE, loopback=True)
+        # The commit boundary belongs inside the rollback handler.
+        signal.alarm(0)
+        (target / 'backup-ok').touch()
     except BaseException as exc:
         # Stop the internal timer to reserve the rest of the SSM window for rollback.
         signal.alarm(0)
@@ -349,7 +395,7 @@ def main():
                     extract(archive, stage)
                     archive.unlink()
                     redirects = validate(stage, revision)
-                    original = validate_caddy(redirects)
+                    original = validate_caddy(redirects, config['caddyfile_sha256'])
                     if mode == 'deploy':
                         # Preserve both previous website and redirect include for administrator rollback.
                         current_main(revision)
@@ -361,7 +407,6 @@ def main():
                         except PromotionRolledBack:
                             keep = False
                             raise
-                        (stage / 'backup-ok').touch()
                         # Deployment already passed health checks. If pruning fails,
                         # leave backups intact and refuse new runs until it succeeds.
                         try:
