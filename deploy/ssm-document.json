@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Verify or deploy a static Five Rays website archive using the fixed host-owned entrypoint. No caller-supplied shell commands.",
+  "parameters": {
+    "Revision": {"type": "String", "allowedPattern": "^[a-f0-9]{40}$", "interpolationType": "ENV_VAR"},
+    "Digest": {"type": "String", "allowedPattern": "^[a-f0-9]{64}$", "interpolationType": "ENV_VAR"},
+    "Mode": {"type": "String", "allowedValues": ["verify", "deploy"], "interpolationType": "ENV_VAR"},
+    "Job": {"type": "String", "allowedPattern": "^[0-9]{1,20}-[0-9]{1,6}$", "interpolationType": "ENV_VAR"}
+  },
+  "mainSteps": [{
+    "action": "aws:runShellScript",
+    "name": "fixedWebsiteDeployment",
+    "inputs": {
+      "timeoutSeconds": "240",
+      "runCommand": ["exec /usr/bin/python3 -I /usr/local/lib/fiverays-deploy/host-deploy.py"]
+    }
+  }]
+}

@@ -51,3 +51,60 @@ To run the same checks locally from a clean committed tree with the verified bin
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy -p 'test_*.py'
 bash deploy/build-release.sh /absolute/path/to/ryllis /absolute/path/to/new-output-directory
 ```
+
+## Manually triggered deployment to EC2
+
+Production is a separate `website-deploy.yml` workflow. Use **Run workflow**
+with branch `main`, the exact reviewed main commit SHA, and `verify` (default)
+first. No automatic production deploy on pushes or pull requests. `deploy`
+promotes a verified archive only after the explicit manual dispatch. The
+build job has no AWS permissions; a separate main-only protected `production`
+job verifies the archive SHA-256, assumes a short-lived AWS role via OIDC and
+transfers the artifact. The production environment needs `DEPLOY_BUCKET`,
+`DEPLOY_INSTANCE`, `DEPLOY_DOCUMENT=FiveRaysWebsiteDeploy`, and
+`DEPLOY_ROLE_ARN` variables. Do not put long-lived keys or AWS account secrets
+in the repository.
+
+One-time administrator setup (performed outside the workflow):
+
+- Private S3 Standard bucket in `eu-central-1`, block all public access,
+  server-side AES256 encryption, bucket-owner-enforced ownership, HTTPS only,
+  one-day expiry of build and report objects. No other data in this bucket.
+- GitHub OIDC provider with `sts.amazonaws.com` audience and **exact** immutable
+  repository/environment subject from GitHub's OIDC customization API.
+  The GitHub role may only PutObject in `builds/`, GetObject in `reports/`, and
+  SendCommand with the exact custom SSM document and exact EC2 instance ARNs.
+  The instance profile gets GetObject in `builds/` and PutObject in `reports/`
+  only. Receipts contain only run ID, source revision, digest, mode and success
+  or failure. No broad SSM log-read, shell or IAM administrative permission.
+- Install Python 3.11+ and distribution `python3-boto3` on the existing host.
+  Install `deploy/host-deploy.py` and `deploy/check-live.py` (as `check_live.py`)
+  root-owned and non-writable by ordinary users under
+  `/usr/local/lib/fiverays-deploy/`. Create root-only `/var/lib/fiverays-deploy/`
+  and `/etc/fiverays-deploy.json` containing `bucket` and the exact instance
+  role ARN prefix (including the trailing `/`). Install `deploy/ssm-document.json`
+  as a private **Command** document named `FiveRaysWebsiteDeploy`, version 1.
+  The document passes strictly validated parameters via SSM environment-variable
+  interpolation and invokes only the installed fixed entrypoint. Never update
+  those host-owned files automatically from a website commit. Review changes
+  to the deployment machinery separately before an administrator installs them.
+- Host layout assumes `/var/www/fiverays` is the Caddy static root and the
+  root-owned `/etc/caddy/fiverays-xieqi-redirects.caddy` has two imports in
+  `/etc/caddy/Caddyfile`. A mismatched layout aborts rather than guessing.
+
+On the host, archive size, SHA-256, exact revision, USTAR entries, manifest
+coverage and independently rendered literal redirects are validated. No archive
+scripts are executed and no credentials are put in the website tree. `verify`
+validates the candidate and complete Caddy configuration without changing the
+live root or redirect include. `deploy` serializes access with a lock, exchanges
+static directories atomically on the same filesystem, reloads Caddy only if
+the redirect include changes, and checks exact HTTPS responses from the local
+server. On a failed promotion it restores the prior directory and include.
+The last job's previous site and include are retained under the root-only
+`/var/www/.fiverays-deploy-backups/<run-id>-<attempt>/` directory; an administrator
+can inspect and restore them under the same lock if necessary. Keep at least the
+last known-good backup; periodically remove older generated backup directories
+once no rollback is needed. A separate no-AWS-permission GitHub job checks all
+14 public Xieqi/privacy pages, redirects (including queries), and representative
+assets. If that external check fails, investigate before attempting another
+deployment. The success receipt is not a substitute for the public check.

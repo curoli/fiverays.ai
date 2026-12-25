@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Host-owned, fixed SSM entry point. Never execute repository or archive code."""
+import ctypes
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+from urllib.parse import unquote
+
+# These paths and the installed helper are administered separately from GitHub.
+LIVE = Path('/var/www/fiverays')
+BACKUPS = Path('/var/www/.fiverays-deploy-backups')
+CADDY = Path('/etc/caddy/Caddyfile')
+REDIRECTS = Path('/etc/caddy/fiverays-xieqi-redirects.caddy')
+CONFIG = Path('/etc/fiverays-deploy.json')
+REGION = 'eu-central-1'
+MAX_ARCHIVE = 64 * 1024 * 1024
+MAX_TOTAL = 256 * 1024 * 1024
+MAX_FILES = 10000
+LANGUAGES = 'ar bn de en es fr hi id ja pt ru tr ur zh'.split()
+REQUIRED = {'routes.json', 'redirects.caddy', 'revision.txt'}
+PATH = re.compile(r'/(?:[A-Za-z0-9._~/-]|%[0-9A-F]{2})*')
+
+
+def run(args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+
+def sha256(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def safe_url(value):
+    return isinstance(value, str) and PATH.fullmatch(value) and '//' not in value and not any(p in ('.', '..') for p in unquote(value).split('/')) and not any(ord(c) < 32 or c == '\\' for c in unquote(value)) and not any(c in value.upper() for c in ('%2F', '%5C', '%00'))
+
+
+def extract(archive, target):
+    seen, total = set(), 0
+    # Read USTAR headers directly. Reject PAX/GNU extension records before
+    # tarfile can expand attacker-controlled metadata; bound every read.
+    with gzip.open(archive, 'rb') as stream:
+        while True:
+            header = stream.read(512)
+            if header == bytes(512):
+                tail = stream.read(10241)
+                if len(tail) < 512 or len(tail) > 10240 or any(tail):
+                    raise ValueError('invalid archive terminator')
+                break
+            if len(header) != 512:
+                raise ValueError('truncated archive header')
+            member = tarfile.TarInfo.frombuf(header, 'utf-8', 'strict')
+            raw = member.name
+            p = PurePosixPath(raw)
+            if raw != str(p) or p.is_absolute() or any(x in ('.', '..') for x in p.parts) or '\\' in raw or any(ord(c) < 32 for c in raw):
+                raise ValueError('unsafe archive path')
+            if not p.parts or (p.parts[0] != 'site' and raw not in REQUIRED):
+                raise ValueError('unexpected archive member')
+            if raw in seen or len(seen) >= MAX_FILES:
+                raise ValueError('duplicate or excessive archive members')
+            seen.add(raw)
+            dst = target.joinpath(*p.parts)
+            if member.type == tarfile.DIRTYPE and p.parts[0] == 'site' and member.size == 0:
+                dst.mkdir(parents=True, exist_ok=True, mode=0o755)
+                continue
+            if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or raw == 'site' or member.size < 0:
+                raise ValueError('non-regular archive member')
+            total += member.size
+            if total > MAX_TOTAL or member.size > MAX_ARCHIVE:
+                raise ValueError('archive expansion exceeds limit')
+            dst.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+            with dst.open('xb') as out:
+                remaining = member.size
+                while remaining:
+                    chunk = stream.read(min(remaining, 1024 * 1024))
+                    if not chunk:
+                        raise ValueError('truncated archive member')
+                    out.write(chunk)
+                    remaining -= len(chunk)
+            padding = (-member.size) % 512
+            if stream.read(padding) != bytes(padding):
+                raise ValueError('invalid archive padding')
+            dst.chmod(0o644)
+    if not REQUIRED.issubset(seen) or not (target / 'site').is_dir():
+        raise ValueError('incomplete archive')
+    # The stage parent is private; the promoted tree must be readable by Caddy.
+    for path in (target / 'site', *(p for p in (target / 'site').rglob('*') if p.is_dir())):
+        path.chmod(0o755)
+
+
+def validate(target, revision):
+    if (target / 'revision.txt').read_text(encoding='ascii') != revision + '\n':
+        raise ValueError('revision mismatch')
+    manifest = json.loads((target / 'routes.json').read_text())
+    if manifest.get('schema') != 1 or not isinstance(manifest.get('routes'), dict):
+        raise ValueError('bad route manifest')
+    routes = manifest['routes']
+    site = target / 'site'
+    expected = set()
+    redirect_lines = ['# Generated from Ryllis routes; do not edit.']
+    for url, route in sorted(routes.items()):
+        if not safe_url(url) or not isinstance(route, dict):
+            raise ValueError('unsafe route')
+        if route.get('kind') == 'redirect':
+            to = route.get('to')
+            if not safe_url(to) or routes.get(to, {}).get('kind') != 'page':
+                raise ValueError('unsafe redirect')
+            redirect_lines.append(f'redir "{url}" "{to}{{orig_?query}}" 301')
+        elif route.get('kind') in ('page', 'asset'):
+            decoded = unquote(url)
+            rel = decoded[1:] + ('index.html' if decoded.endswith('/') else '')
+            if not rel or rel in expected:
+                raise ValueError('duplicate or empty file route')
+            expected.add(rel)
+            p = site / rel
+            if not p.is_file() or p.stat().st_size == 0:
+                raise ValueError('missing or empty generated file')
+        else:
+            raise ValueError('unsupported route kind')
+    actual = {p.relative_to(site).as_posix() for p in site.rglob('*') if p.is_file()}
+    if actual != expected:
+        raise ValueError('unmanifested static files')
+    for lang in LANGUAGES:
+        prefix = f'/{lang}'
+        new = prefix + '/projects/xieqi.html'
+        if routes.get(new, {}).get('kind') != 'page' or routes.get(prefix + '/privacy/offline-apps.html', {}).get('kind') != 'page' or routes.get(prefix + '/projects/sanqi.html') != {'kind': 'redirect', 'to': new}:
+            raise ValueError('missing localized page or redirect')
+    redirects = ('\n'.join(redirect_lines) + '\n').encode()
+    if (target / 'redirects.caddy').read_bytes() != redirects:
+        raise ValueError('redirect include does not match independently rendered safe rules')
+    return redirects
+
+
+def exchange(a, b):
+    # Atomic directory exchange on the same filesystem; no missing live root window.
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2) != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err))
+
+
+def atomic_write(path, data):
+    fd, tmp_name = tempfile.mkstemp(prefix='.fiverays-', dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        tmp.chmod(0o644)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def validate_caddy(redirects):
+    original = CADDY.read_bytes()
+    if original.count(os.fsencode(REDIRECTS)) != 2:
+        raise ValueError('unexpected Caddy import layout; administrator review required')
+    if redirects == REDIRECTS.read_bytes():
+        run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
+        return original
+    with tempfile.TemporaryDirectory(prefix='.fiverays-check-', dir=CADDY.parent) as tmp:
+        temp = Path(tmp)
+        inc = temp / 'redirects.caddy'
+        inc.write_bytes(redirects)
+        cfg = temp / 'Caddyfile'
+        cfg.write_bytes(original.replace(os.fsencode(REDIRECTS), os.fsencode(inc)))
+        run(['/usr/bin/caddy', 'validate', '--config', str(cfg), '--adapter', 'caddyfile'])
+    return original
+
+
+def promote(target, redirects, original, health):
+    if CADDY.read_bytes() != original:
+        raise ValueError('Caddy configuration changed during validation')
+    candidate = target / 'site'
+    previous = REDIRECTS.read_bytes()
+    (target / 'previous-redirects.caddy').write_bytes(previous)
+    swapped = False
+    changed = False
+    try:
+        exchange(candidate, LIVE)
+        swapped = True
+        if previous != redirects:
+            atomic_write(REDIRECTS, redirects)
+            changed = True
+            run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
+            run(['/usr/bin/systemctl', 'reload', 'caddy'])
+        health(LIVE, loopback=True)
+    except BaseException:
+        # Preserve rollback files even if rollback itself fails.
+        try:
+            if swapped:
+                exchange(candidate, LIVE)
+        finally:
+            if changed:
+                atomic_write(REDIRECTS, previous)
+                run(['/usr/bin/systemctl', 'reload', 'caddy'])
+        raise
+
+
+def main():
+    def interrupted(signum, frame):
+        raise RuntimeError(f'deployment interrupted by signal {signum}')
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGHUP, interrupted)
+    os.umask(0o077)
+    if os.geteuid() != 0:
+        raise RuntimeError('host deployment must run as root')
+    revision = os.environ.get('SSM_Revision', '')
+    digest = os.environ.get('SSM_Digest', '')
+    mode = os.environ.get('SSM_Mode', '')
+    job = os.environ.get('SSM_Job', '')
+    if not re.fullmatch('[a-f0-9]{40}', revision) or not re.fullmatch('[a-f0-9]{64}', digest) or mode not in ('verify', 'deploy') or not re.fullmatch('[0-9]{1,20}-[0-9]{1,6}', job):
+        raise ValueError('invalid fixed document parameters')
+    config = json.loads(CONFIG.read_text())
+    bucket = config['bucket']
+    if not re.fullmatch('[a-z0-9][a-z0-9-]{2,62}', bucket):
+        raise ValueError('bad installed configuration')
+    import boto3
+    from botocore.config import Config
+    # Use the instance profile; do not inherit an interactive user's credentials.
+    for key in ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_WEB_IDENTITY_TOKEN_FILE', 'AWS_ROLE_ARN', 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', 'AWS_CONTAINER_CREDENTIALS_FULL_URI', 'AWS_ENDPOINT_URL', 'AWS_ENDPOINT_URL_S3', 'AWS_ENDPOINT_URL_STS'):
+        os.environ.pop(key, None)
+    os.environ['AWS_CONFIG_FILE'] = '/dev/null'
+    os.environ['AWS_SHARED_CREDENTIALS_FILE'] = '/dev/null'
+    session = boto3.Session(region_name=REGION)
+    client_config = Config(connect_timeout=5, read_timeout=20, retries={'max_attempts': 3})
+    sts = session.client('sts', config=client_config)
+    if not sts.get_caller_identity()['Arn'].startswith(config['instance_role_arn_prefix']):
+        raise ValueError('unexpected AWS caller identity')
+    s3 = session.client('s3', config=client_config)
+    key = f'builds/{revision}/{digest}.tar.gz'
+    # The caller cannot select a bucket, output location, executable, or filesystem path.
+    receipt = {'revision': revision, 'digest': digest, 'mode': mode, 'job': job, 'status': 'failed'}
+    with tempfile.TemporaryDirectory(prefix='receipt-', dir='/var/lib/fiverays-deploy') as result:
+        try:
+            with open('/run/lock/fiverays-deploy.lock', 'w') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if LIVE.is_symlink() or not LIVE.is_dir() or REDIRECTS.is_symlink() or not REDIRECTS.is_file():
+                    raise ValueError('unexpected live path layout')
+                BACKUPS.mkdir(mode=0o700, exist_ok=True)
+                if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
+                    raise ValueError('unsafe backup root')
+                stage = BACKUPS / job
+                stage.mkdir(mode=0o700)
+                keep = False
+                try:
+                    archive = stage / 'website.tar.gz'
+                    meta = s3.head_object(Bucket=bucket, Key=key)
+                    if not 0 < meta['ContentLength'] <= MAX_ARCHIVE:
+                        raise ValueError('archive size limit')
+                    response = s3.get_object(Bucket=bucket, Key=key, IfMatch=meta['ETag'])
+                    count = 0
+                    body = response['Body']
+                    try:
+                        with archive.open('xb') as out:
+                            for chunk in body.iter_chunks(1024 * 1024):
+                                count += len(chunk)
+                                if count > MAX_ARCHIVE:
+                                    raise ValueError('download exceeds archive size limit')
+                                out.write(chunk)
+                    finally:
+                        body.close()
+                    if count != meta['ContentLength']:
+                        raise ValueError('download size mismatch')
+                    if sha256(archive) != digest:
+                        raise ValueError('archive checksum mismatch')
+                    extract(archive, stage)
+                    archive.unlink()
+                    redirects = validate(stage, revision)
+                    original = validate_caddy(redirects)
+                    if mode == 'deploy':
+                        # Preserve both previous website and redirect include for administrator rollback.
+                        keep = True
+                        sys.path.insert(0, '/usr/local/lib/fiverays-deploy')
+                        from check_live import check
+                        promote(stage, redirects, original, check)
+                    receipt['status'] = 'success'
+                    print(f'{mode} complete for {revision}')
+                finally:
+                    if not keep:
+                        shutil.rmtree(stage)
+        except Exception as exc:
+            # Details stay in the administrator's SSM log, not the public Actions log.
+            print(f'Deploy failed: {exc}', file=sys.stderr)
+        finally:
+            receipt_path = Path(result) / 'receipt.json'
+            receipt_path.write_text(json.dumps(receipt) + '\n')
+            s3.put_object(Bucket=bucket, Key=f'reports/{job}.json', Body=receipt_path.read_bytes(), ServerSideEncryption='AES256', ContentType='application/json')
+    return 0 if receipt['status'] == 'success' else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
