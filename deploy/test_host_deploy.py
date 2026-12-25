@@ -30,6 +30,11 @@ class HostValidation(unittest.TestCase):
                 path = self.release / 'site' / url[1:]
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b'page')
+        for url in m.REQUIRED_ASSETS:
+            self.routes[url] = {'kind': 'asset'}
+            path = self.release / 'site' / url[1:]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'asset')
         (self.release / 'revision.txt').write_text(REVISION + '\n')
         (self.release / 'routes.json').write_text(json.dumps({'schema': 1, 'routes': self.routes}))
         (self.release / 'redirects.caddy').write_text('# Generated from Ryllis routes; do not edit.\n' + ''.join(f'redir "{src}" "{route["to"]}{{orig_?query}}" 301\n' for src, route in sorted(self.routes.items()) if route['kind'] == 'redirect'))
@@ -62,6 +67,24 @@ class HostValidation(unittest.TestCase):
         (self.release / 'site' / 'extra').write_text('unexpected')
         with self.assertRaises(ValueError):
             m.validate(self.release, REVISION)
+
+    def test_missing_health_asset(self):
+        url = m.REQUIRED_ASSETS[-1]
+        (self.release / 'site' / url[1:]).unlink()
+        del self.routes[url]
+        (self.release / 'routes.json').write_text(json.dumps({'schema': 1, 'routes': self.routes}))
+        with self.assertRaises(ValueError):
+            m.validate(self.release, REVISION)
+
+    def test_commented_import_fails(self):
+        include = self.root / 'redirects.caddy'
+        include.write_bytes(b'old')
+        caddy = self.root / 'Caddyfile'
+        caddy.write_text(f'fiverays.ai {{\n  import {include}\n}}\nother.example {{\n  # import {include}\n}}\n')
+        with patch.object(m, 'CADDY', caddy), patch.object(m, 'REDIRECTS', include), patch.object(m, 'run') as command:
+            with self.assertRaises(ValueError):
+                m.validate_caddy(b'old')
+            command.assert_not_called()
 
     def test_wrong_commit(self):
         with self.assertRaises(ValueError):

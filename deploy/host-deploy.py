@@ -24,6 +24,7 @@ BACKUPS = Path('/var/www/.fiverays-deploy-backups')
 CADDY = Path('/etc/caddy/Caddyfile')
 REDIRECTS = Path('/etc/caddy/fiverays-xieqi-redirects.caddy')
 CONFIG = Path('/etc/fiverays-deploy.json')
+STATE = Path('/var/lib/fiverays-deploy')
 REGION = 'eu-central-1'
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_TOTAL = 256 * 1024 * 1024
@@ -34,6 +35,7 @@ KEEP_BACKUPS = 2
 MIN_FREE = 1024 * 1024 * 1024
 LANGUAGES = 'ar bn de en es fr hi id ja pt ru tr ur zh'.split()
 REQUIRED = {'routes.json', 'redirects.caddy', 'revision.txt'}
+REQUIRED_ASSETS = ('/assets/five-rays-ai-logo.svg', '/assets/sanqi/app-icon.svg', '/assets/xieqi/en/02-example-move.jpg')
 PATH = re.compile(r'/(?:[A-Za-z0-9._~/-]|%[0-9A-F]{2})*')
 
 
@@ -144,6 +146,9 @@ def validate(target, revision):
         new = prefix + '/projects/xieqi.html'
         if routes.get(new, {}).get('kind') != 'page' or routes.get(prefix + '/privacy/offline-apps.html', {}).get('kind') != 'page' or routes.get(prefix + '/projects/sanqi.html') != {'kind': 'redirect', 'to': new}:
             raise ValueError('missing localized page or redirect')
+    for asset in REQUIRED_ASSETS:
+        if routes.get(asset, {}).get('kind') != 'asset':
+            raise ValueError(f'missing required health-check asset: {asset}')
     redirects = ('\n'.join(redirect_lines) + '\n').encode()
     if (target / 'redirects.caddy').read_bytes() != redirects:
         raise ValueError('redirect include does not match independently rendered safe rules')
@@ -174,7 +179,22 @@ def atomic_write(path, data):
 
 def validate_caddy(redirects):
     original = CADDY.read_bytes()
-    if original.count(os.fsencode(REDIRECTS)) != 2:
+    # Confirm two distinct active, site-scoped import directives, not comments.
+    pattern = re.compile(rb'^\s+import[ \t]+' + re.escape(os.fsencode(REDIRECTS)) + rb'[ \t]*(?:#.*)?$')
+    site = None
+    scopes = []
+    for line in original.splitlines():
+        if line.startswith(b'#') or not line.strip():
+            continue
+        if not line.startswith((b' ', b'\t')) and line.rstrip().endswith(b'{'):
+            site = line.strip()
+        if line.strip() == b'}' and not line.startswith((b' ', b'\t')):
+            site = None
+        if pattern.fullmatch(line):
+            if site is None:
+                raise ValueError('unscoped Caddy import')
+            scopes.append(site)
+    if len(scopes) != 2 or len(set(scopes)) != 2 or not any(b'fiverays.ai' in scope for scope in scopes):
         raise ValueError('unexpected Caddy import layout; administrator review required')
     if redirects == REDIRECTS.read_bytes():
         run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
@@ -287,17 +307,19 @@ def main():
     key = f'builds/{revision}/{digest}.tar.gz'
     # The caller cannot select a bucket, output location, executable, or filesystem path.
     receipt = {'revision': revision, 'digest': digest, 'mode': mode, 'job': job, 'status': 'failed'}
-    with tempfile.TemporaryDirectory(prefix='receipt-', dir='/var/lib/fiverays-deploy') as result:
+    if STATE.is_symlink() or STATE.stat().st_uid != 0 or stat.S_IMODE(STATE.stat().st_mode) != 0o700:
+        raise ValueError('unsafe deployment state directory')
+    with tempfile.TemporaryDirectory(prefix='receipt-', dir=STATE) as result:
         signal.alarm(200)
         try:
-            with open('/run/lock/fiverays-deploy.lock', 'w') as lock:
+            with (STATE / 'deploy.lock').open('w') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 if LIVE.is_symlink() or not LIVE.is_dir() or REDIRECTS.is_symlink() or not REDIRECTS.is_file():
                     raise ValueError('unexpected live path layout')
                 BACKUPS.mkdir(mode=0o700, exist_ok=True)
                 if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
                     raise ValueError('unsafe backup root')
-                prune_backups(KEEP_BACKUPS - 1 if mode == 'deploy' else KEEP_BACKUPS)
+                prune_backups()
                 if shutil.disk_usage(BACKUPS).free < MIN_FREE + MAX_TOTAL + MAX_ARCHIVE:
                     raise ValueError('inadequate free disk space')
                 stage = BACKUPS / job
@@ -340,12 +362,19 @@ def main():
                             keep = False
                             raise
                         (stage / 'backup-ok').touch()
-                    receipt['status'] = 'success'
-                    print(f'{mode} complete for {revision}')
+                        # Deployment already passed health checks. If pruning fails,
+                        # leave backups intact and refuse new runs until it succeeds.
+                        try:
+                            prune_backups()
+                        except OSError as cleanup_error:
+                            print(f'Backup pruning needs administrator attention: {cleanup_error}', file=sys.stderr)
                 finally:
                     if not keep:
                         shutil.rmtree(stage)
+                receipt['status'] = 'success'
+                print(f'{mode} complete for {revision}')
         except Exception as exc:
+            receipt['status'] = 'failed'
             # Details stay in the administrator's SSM log, not the public Actions log.
             print(f'Deploy failed: {exc}', file=sys.stderr)
         finally:
