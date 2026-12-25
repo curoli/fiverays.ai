@@ -1,0 +1,41 @@
+name: Website build and dry run
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Ryllis release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=ryllis-v0.1.0-x86_64-unknown-linux-musl.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/curoli/ryllis/releases/download/v0.1.0/$archive" -o "$archive"
+          echo "d66ca13eafd2591656263c42a5da61023995fcbcf58d1ddae7b853086d5d80a6  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" ryllis-v0.1.0-x86_64-unknown-linux-musl/ryllis
+      - name: Test release validation
+        run: python3 -m unittest discover -s deploy -p 'test_*.py'
+      - name: Build and verify static release (no deployment)
+        shell: bash
+        run: |
+          bash deploy/build-release.sh "$RUNNER_TEMP/ryllis-v0.1.0-x86_64-unknown-linux-musl/ryllis" "$RUNNER_TEMP/website-release"
+      - name: Retain verified build for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: website-dry-run-${{ github.sha }}
+          path: ${{ runner.temp }}/website-release/
+          if-no-files-found: error
+          retention-days: 7
