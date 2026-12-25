@@ -50,7 +50,7 @@ class Page(HTMLParser):
         elif tag == 'header':
             self.header = True
         elif tag == 'nav' and self.header:
-            self.header_nav = True
+            self.header_nav = 'primary-nav' in attrs.get('class', '').split()
         elif tag == 'h2' and self.main:
             self.news_section = False
             self.in_section_heading = True

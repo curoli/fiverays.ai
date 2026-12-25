@@ -34,14 +34,18 @@ class ContentParserTest(unittest.TestCase):
         self.assertEqual(page.items[0][-1], 'Website')
 
     def test_community_must_be_primary_header_navigation(self):
-        page = self.page('''<base href="/de/"><header><nav>
+        page = self.page('''<base href="/de/"><header><nav class="primary-nav">
           <a data-label="community" href="community/">Gemeinschaft</a></nav></header>
           <main><a href="community/">Gemeinschaft</a></main>
           <footer><nav><a data-label="community" href="community/">Gemeinschaft</a></nav></footer>''')
         self.assertEqual(page.nav_links, ['/de/community/'])
-        footer_only = self.page('''<base href="/de/"><header><nav></nav></header>
+        footer_only = self.page('''<base href="/de/"><header><nav class="primary-nav"></nav></header>
           <main></main><footer><nav><a data-label="community" href="community/">Gemeinschaft</a></nav></footer>''')
         self.assertEqual(footer_only.nav_links, [])
+        secondary_only = self.page('''<base href="/de/"><header>
+          <nav class="primary-nav"></nav><details class="languages"><nav>
+          <a data-label="community" href="community/">Gemeinschaft</a></nav></details></header>''')
+        self.assertEqual(secondary_only.nav_links, [])
 
 
 if __name__ == '__main__':
