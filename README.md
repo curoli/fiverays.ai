@@ -33,3 +33,21 @@ Make the new paths available before enabling the redirects; after the reload,
 check that every old URL returns one 301 with the same-language destination,
 and that each destination returns 200. Neither the builder nor the converter
 modifies a running server.
+
+## Automated build and dry run
+
+GitHub Actions runs **Website build and dry run** for pull requests, pushes to
+`main`, or a manual dispatch. The workflow downloads the published Ryllis 0.1.0
+Linux x86_64 release, verifies its pinned SHA-256, builds in an isolated output
+folder, validates the manifest against generated files and the 14 real localized
+Xieqi and privacy pages, and retains the output and exact source revision as a
+short-lived artifact. It has read-only repository permissions and no AWS access.
+It does not publish or reload Caddy. A separate restricted production workflow
+and EC2 configuration will be required for deployment.
+
+To run the same checks locally from a clean committed tree with the verified binary:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy -p 'test_*.py'
+bash deploy/build-release.sh /absolute/path/to/ryllis /absolute/path/to/new-output-directory
+```
