@@ -87,7 +87,7 @@ class HostValidation(unittest.TestCase):
                 self.assertFalse((live / 'previous').exists())
                 self.assertEqual(include.read_bytes(), new)
                 raise ValueError('health check fails')
-            with self.assertRaises(ValueError):
+            with self.assertRaises(m.PromotionRolledBack):
                 m.promote(self.release, new, caddy.read_bytes(), fail)
             self.assertEqual((live / 'previous').read_text(), 'old')
             self.assertEqual(include.read_bytes(), b'old')

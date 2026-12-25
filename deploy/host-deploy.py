@@ -16,6 +16,7 @@ import sys
 import tarfile
 import tempfile
 from urllib.parse import unquote
+from urllib.request import Request, urlopen
 
 # These paths and the installed helper are administered separately from GitHub.
 LIVE = Path('/var/www/fiverays')
@@ -27,13 +28,17 @@ REGION = 'eu-central-1'
 MAX_ARCHIVE = 64 * 1024 * 1024
 MAX_TOTAL = 256 * 1024 * 1024
 MAX_FILES = 10000
+MAX_MANIFEST = 2 * 1024 * 1024
+MAX_REDIRECTS = 1000
+KEEP_BACKUPS = 2
+MIN_FREE = 1024 * 1024 * 1024
 LANGUAGES = 'ar bn de en es fr hi id ja pt ru tr ur zh'.split()
 REQUIRED = {'routes.json', 'redirects.caddy', 'revision.txt'}
 PATH = re.compile(r'/(?:[A-Za-z0-9._~/-]|%[0-9A-F]{2})*')
 
 
 def run(args, **kw):
-    return subprocess.run(args, check=True, **kw)
+    return subprocess.run(args, check=True, timeout=20, **kw)
 
 
 def sha256(path):
@@ -76,7 +81,7 @@ def extract(archive, target):
             if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or raw == 'site' or member.size < 0:
                 raise ValueError('non-regular archive member')
             total += member.size
-            if total > MAX_TOTAL or member.size > MAX_ARCHIVE:
+            if total > MAX_TOTAL or member.size > (MAX_MANIFEST if raw in REQUIRED else MAX_ARCHIVE):
                 raise ValueError('archive expansion exceeds limit')
             dst.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
             with dst.open('xb') as out:
@@ -99,12 +104,16 @@ def extract(archive, target):
 
 
 def validate(target, revision):
-    if (target / 'revision.txt').read_text(encoding='ascii') != revision + '\n':
+    if (target / 'revision.txt').stat().st_size != 41 or (target / 'revision.txt').read_text(encoding='ascii') != revision + '\n':
         raise ValueError('revision mismatch')
+    if (target / 'routes.json').stat().st_size > MAX_MANIFEST or (target / 'redirects.caddy').stat().st_size > MAX_MANIFEST or (target / 'revision.txt').stat().st_size != 41:
+        raise ValueError('metadata size limit')
     manifest = json.loads((target / 'routes.json').read_text())
     if manifest.get('schema') != 1 or not isinstance(manifest.get('routes'), dict):
         raise ValueError('bad route manifest')
     routes = manifest['routes']
+    if len(routes) > MAX_FILES or sum(isinstance(r, dict) and r.get('kind') == 'redirect' for r in routes.values()) > MAX_REDIRECTS:
+        raise ValueError('route count limit')
     site = target / 'site'
     expected = set()
     redirect_lines = ['# Generated from Ryllis routes; do not edit.']
@@ -180,6 +189,33 @@ def validate_caddy(redirects):
     return original
 
 
+class PromotionRolledBack(RuntimeError):
+    pass
+
+
+def current_main(revision):
+    url = 'https://api.github.com/repos/curoli/fiverays.ai/git/ref/heads/main'
+    with urlopen(Request(url, headers={'User-Agent': 'FiveRaysWebsiteDeploy', 'Accept': 'application/vnd.github+json'}), timeout=8) as response:
+        if response.geturl() != url or response.status != 200:
+            raise ValueError('unexpected GitHub revision response')
+        data = response.read(8193)
+    if len(data) > 8192 or json.loads(data)['object']['sha'] != revision:
+        raise ValueError('main advanced; refusing stale deployment')
+
+
+def prune_backups():
+    good = []
+    for path in BACKUPS.iterdir():
+        if not re.fullmatch('[0-9]{1,20}-[0-9]{1,6}', path.name) or path.is_symlink() or not path.is_dir() or path.stat().st_uid != 0:
+            raise ValueError('unrecognized backup directory; administrator review required')
+        if not (path / 'backup-ok').is_file():
+            raise ValueError('unfinished deployment stage: administrator review required')
+        good.append(path)
+    good.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in good[KEEP_BACKUPS:]:
+        shutil.rmtree(old)
+
+
 def promote(target, redirects, original, health):
     if CADDY.read_bytes() != original:
         raise ValueError('Caddy configuration changed during validation')
@@ -189,15 +225,22 @@ def promote(target, redirects, original, health):
     swapped = False
     changed = False
     try:
-        exchange(candidate, LIVE)
-        swapped = True
+        signals = {signal.SIGALRM, signal.SIGTERM, signal.SIGHUP}
+        oldmask = signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+        try:
+            exchange(candidate, LIVE)
+            swapped = True
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, oldmask)
         if previous != redirects:
-            atomic_write(REDIRECTS, redirects)
             changed = True
+            atomic_write(REDIRECTS, redirects)
             run(['/usr/bin/caddy', 'validate', '--config', str(CADDY), '--adapter', 'caddyfile'])
             run(['/usr/bin/systemctl', 'reload', 'caddy'])
         health(LIVE, loopback=True)
-    except BaseException:
+    except BaseException as exc:
+        # Stop the internal timer to reserve the rest of the SSM window for rollback.
+        signal.alarm(0)
         # Preserve rollback files even if rollback itself fails.
         try:
             if swapped:
@@ -206,7 +249,7 @@ def promote(target, redirects, original, health):
             if changed:
                 atomic_write(REDIRECTS, previous)
                 run(['/usr/bin/systemctl', 'reload', 'caddy'])
-        raise
+        raise PromotionRolledBack(str(exc)) from exc
 
 
 def main():
@@ -214,6 +257,7 @@ def main():
         raise RuntimeError(f'deployment interrupted by signal {signum}')
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGHUP, interrupted)
+    signal.signal(signal.SIGALRM, interrupted)
     os.umask(0o077)
     if os.geteuid() != 0:
         raise RuntimeError('host deployment must run as root')
@@ -244,6 +288,7 @@ def main():
     # The caller cannot select a bucket, output location, executable, or filesystem path.
     receipt = {'revision': revision, 'digest': digest, 'mode': mode, 'job': job, 'status': 'failed'}
     with tempfile.TemporaryDirectory(prefix='receipt-', dir='/var/lib/fiverays-deploy') as result:
+        signal.alarm(200)
         try:
             with open('/run/lock/fiverays-deploy.lock', 'w') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -252,6 +297,9 @@ def main():
                 BACKUPS.mkdir(mode=0o700, exist_ok=True)
                 if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
                     raise ValueError('unsafe backup root')
+                prune_backups()
+                if shutil.disk_usage(BACKUPS).free < MIN_FREE + MAX_TOTAL + MAX_ARCHIVE:
+                    raise ValueError('inadequate free disk space')
                 stage = BACKUPS / job
                 stage.mkdir(mode=0o700)
                 keep = False
@@ -282,10 +330,17 @@ def main():
                     original = validate_caddy(redirects)
                     if mode == 'deploy':
                         # Preserve both previous website and redirect include for administrator rollback.
+                        current_main(revision)
                         keep = True
                         sys.path.insert(0, '/usr/local/lib/fiverays-deploy')
                         from check_live import check
-                        promote(stage, redirects, original, check)
+                        try:
+                            promote(stage, redirects, original, check)
+                        except PromotionRolledBack:
+                            keep = False
+                            raise
+                        (stage / 'backup-ok').touch()
+                        prune_backups()
                     receipt['status'] = 'success'
                     print(f'{mode} complete for {revision}')
                 finally:
@@ -295,6 +350,7 @@ def main():
             # Details stay in the administrator's SSM log, not the public Actions log.
             print(f'Deploy failed: {exc}', file=sys.stderr)
         finally:
+            signal.alarm(0)
             receipt_path = Path(result) / 'receipt.json'
             receipt_path.write_text(json.dumps(receipt) + '\n')
             s3.put_object(Bucket=bucket, Key=f'reports/{job}.json', Body=receipt_path.read_bytes(), ServerSideEncryption='AES256', ContentType='application/json')

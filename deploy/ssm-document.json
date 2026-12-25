@@ -11,7 +11,7 @@
     "action": "aws:runShellScript",
     "name": "fixedWebsiteDeployment",
     "inputs": {
-      "timeoutSeconds": "240",
+      "timeoutSeconds": "420",
       "runCommand": ["exec /usr/bin/python3 -I /usr/local/lib/fiverays-deploy/host-deploy.py"]
     }
   }]

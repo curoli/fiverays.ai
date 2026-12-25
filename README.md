@@ -71,7 +71,7 @@ One-time administrator setup (performed outside the workflow):
   server-side AES256 encryption, bucket-owner-enforced ownership, HTTPS only,
   one-day expiry of build and report objects. No other data in this bucket.
 - GitHub OIDC provider with `sts.amazonaws.com` audience and **exact** immutable
-  repository/environment subject from GitHub's OIDC customization API.
+  repository/environment/workflow/ref/event subject from GitHub's OIDC customization API (`repo`, `context`, `workflow_ref`, `ref`, `event_name`). Only `.github/workflows/website-deploy.yml@refs/heads/main` from a manual `workflow_dispatch` may assume this role. Restrict the environment to the exact `main` branch, no tags. The operator manually dispatches the reviewed PR's merged commit, rather than automatically deploying every push.
   The GitHub role may only PutObject in `builds/`, GetObject in `reports/`, and
   SendCommand with the exact custom SSM document and exact EC2 instance ARNs.
   The instance profile gets GetObject in `builds/` and PutObject in `reports/`
@@ -82,7 +82,7 @@ One-time administrator setup (performed outside the workflow):
   root-owned and non-writable by ordinary users under
   `/usr/local/lib/fiverays-deploy/`. Create root-only `/var/lib/fiverays-deploy/`
   and `/etc/fiverays-deploy.json` containing `bucket` and the exact instance
-  role ARN prefix (including the trailing `/`). Install `deploy/ssm-document.json`
+  STS assumed-role session ARN prefix (`arn:aws:sts::<account>:assumed-role/<role-name>/`, including the trailing slash; key `instance_role_arn_prefix`). Install `deploy/ssm-document.json`
   as a private **Command** document named `FiveRaysWebsiteDeploy`, version 1.
   The document passes strictly validated parameters via SSM environment-variable
   interpolation and invokes only the installed fixed entrypoint. Never update
@@ -102,9 +102,7 @@ the redirect include changes, and checks exact HTTPS responses from the local
 server. On a failed promotion it restores the prior directory and include.
 The last job's previous site and include are retained under the root-only
 `/var/www/.fiverays-deploy-backups/<run-id>-<attempt>/` directory; an administrator
-can inspect and restore them under the same lock if necessary. Keep at least the
-last known-good backup; periodically remove older generated backup directories
-once no rollback is needed. A separate no-AWS-permission GitHub job checks all
+can inspect and restore them under the same lock if necessary. The host keeps two previous generated backups; an unfinished stage blocks further deployments until an administrator inspects it. An internal deadline reserves time for rollback before SSM terminates the command. A separate no-AWS-permission GitHub job checks all
 14 public Xieqi/privacy pages, redirects (including queries), and representative
 assets. If that external check fails, investigate before attempting another
 deployment. The success receipt is not a substitute for the public check.

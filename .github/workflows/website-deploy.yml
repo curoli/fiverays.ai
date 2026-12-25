@@ -24,6 +24,7 @@ jobs:
       contents: read
     outputs:
       digest: ${{ steps.package.outputs.digest }}
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -52,10 +53,11 @@ jobs:
           test "$(cat "$RUNNER_TEMP/release/revision.txt")" = "$GITHUB_SHA"
           tar --format=ustar -C "$RUNNER_TEMP/release" -czf "$RUNNER_TEMP/website.tar.gz" site routes.json redirects.caddy revision.txt
           test "$(stat -c %s "$RUNNER_TEMP/website.tar.gz")" -le 67108864
+          echo "artifact_name=website-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "digest=$(sha256sum "$RUNNER_TEMP/website.tar.gz" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: website-deploy-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.package.outputs.artifact_name }}
           path: ${{ runner.temp }}/website.tar.gz
           if-no-files-found: error
           retention-days: 7
@@ -78,7 +80,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: website-deploy-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.build.outputs.artifact_name }}
           path: ${{ runner.temp }}/transfer
       - name: Check archive and committed revision before AWS auth
         run: |
@@ -94,15 +96,21 @@ jobs:
           role-session-name: fiverays-${{ github.run_id }}-${{ github.run_attempt }}
           mask-aws-account-id: true
       - name: Transfer archive and invoke only the fixed deployment document
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$REVISION" || { echo 'main advanced; dispatch the new reviewed commit.' >&2; exit 1; }
           job_id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           key="builds/$REVISION/$DIGEST.tar.gz"
           aws s3api put-object --bucket "$BUCKET" --key "$key" --body "$RUNNER_TEMP/transfer/website.tar.gz" --server-side-encryption AES256 --query ETag --output text
           params=$(jq -cn --arg revision "$REVISION" --arg digest "$DIGEST" --arg mode "$MODE" --arg job "$job_id" '{Revision:[$revision],Digest:[$digest],Mode:[$mode],Job:[$job]}')
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$current" = "$REVISION" || { echo 'main advanced during transfer; no deployment sent.' >&2; exit 1; }
           aws ssm send-command --region "$AWS_REGION" --instance-ids "$INSTANCE" --document-name "$DOCUMENT" --document-version '1' --parameters "$params" --timeout-seconds 120 --query Command.CommandId --output text
           # The EC2 role writes a minimal, per-run receipt; the CI role cannot read arbitrary SSM logs.
-          for attempt in $(seq 1 90); do
+          for attempt in $(seq 1 110); do
             if aws s3api get-object --bucket "$BUCKET" --key "reports/$job_id.json" "$RUNNER_TEMP/receipt.json" >/dev/null 2>&1; then
               jq -e --arg revision "$REVISION" --arg digest "$DIGEST" --arg mode "$MODE" --arg job "$job_id" '.revision == $revision and .digest == $digest and .mode == $mode and .job == $job' "$RUNNER_TEMP/receipt.json" >/dev/null
               cat "$RUNNER_TEMP/receipt.json"
@@ -128,7 +136,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: website-deploy-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.build.outputs.artifact_name }}
           path: ${{ runner.temp }}/public-check
       - name: Compare live HTTPS pages to the reviewed artifact
         run: |

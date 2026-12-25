@@ -3,17 +3,26 @@
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 LANGUAGES = "ar bn de en es fr hi id ja pt ru tr ur zh".split()
 DOMAIN = "https://fiverays.ai"
 
 
 def check(site, loopback=False):
-    base = ["/usr/bin/curl", "--silent", "--show-error", "--max-time", "10", "--proto", "=https", "--noproxy", "*"]
+    base = ["/usr/bin/curl", "--silent", "--show-error", "--proto", "=https", "--noproxy", "*"]
+    deadline = time.monotonic() + (55 if loopback else 150)
     if loopback:
         base += ["--resolve", "fiverays.ai:443:127.0.0.1"]
+    def request(args, text=False):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("HTTPS verification deadline exceeded")
+        limit = min(5, remaining)
+        return subprocess.check_output(base + ["--max-time", str(limit)] + args, timeout=limit + 0.25, text=text)
+
     def get(rel):
-        response = subprocess.check_output(base + ["--fail", "--write-out", "\n%{http_code}", DOMAIN + "/" + rel])
+        response = request(["--fail", "--write-out", "\n%{http_code}", DOMAIN + "/" + rel])
         body, code = response.rsplit(b"\n", 1)
         if code != b"200":
             raise ValueError(f"not HTTP 200: /{rel}")
@@ -23,7 +32,7 @@ def check(site, loopback=False):
         for query in ("", "?deployment-check=1"):
             old = f"/{lang}/projects/sanqi.html{query}"
             new = f"{DOMAIN}/{lang}/projects/xieqi.html{query}"
-            actual = subprocess.check_output(base + ["--output", "/dev/null", "--write-out", "%{http_code} %{redirect_url}", DOMAIN + old], text=True)
+            actual = request(["--output", "/dev/null", "--write-out", "%{http_code} %{redirect_url}", DOMAIN + old], text=True)
             if actual != f"301 {new}":
                 raise ValueError(f"incorrect redirect: {old}")
         for rel in (f"{lang}/projects/xieqi.html", f"{lang}/privacy/offline-apps.html"):
