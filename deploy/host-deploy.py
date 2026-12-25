@@ -203,7 +203,7 @@ def current_main(revision):
         raise ValueError('main advanced; refusing stale deployment')
 
 
-def prune_backups():
+def prune_backups(keep=KEEP_BACKUPS):
     good = []
     for path in BACKUPS.iterdir():
         if not re.fullmatch('[0-9]{1,20}-[0-9]{1,6}', path.name) or path.is_symlink() or not path.is_dir() or path.stat().st_uid != 0:
@@ -212,7 +212,7 @@ def prune_backups():
             raise ValueError('unfinished deployment stage: administrator review required')
         good.append(path)
     good.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    for old in good[KEEP_BACKUPS:]:
+    for old in good[keep:]:
         shutil.rmtree(old)
 
 
@@ -297,7 +297,7 @@ def main():
                 BACKUPS.mkdir(mode=0o700, exist_ok=True)
                 if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
                     raise ValueError('unsafe backup root')
-                prune_backups()
+                prune_backups(KEEP_BACKUPS - 1 if mode == 'deploy' else KEEP_BACKUPS)
                 if shutil.disk_usage(BACKUPS).free < MIN_FREE + MAX_TOTAL + MAX_ARCHIVE:
                     raise ValueError('inadequate free disk space')
                 stage = BACKUPS / job
@@ -340,7 +340,6 @@ def main():
                             keep = False
                             raise
                         (stage / 'backup-ok').touch()
-                        prune_backups()
                     receipt['status'] = 'success'
                     print(f'{mode} complete for {revision}')
                 finally:
