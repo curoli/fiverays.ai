@@ -32,6 +32,10 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.base = ''
         self.main = False
+        self.header = False
+        self.header_nav = False
+        self.news_section = False
+        self.in_section_heading = False
         self.links = []
         self.nav_links = []
         self.items = []
@@ -42,13 +46,26 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         if tag == 'main':
             self.main = True
+            self.news_section = self.base.endswith('/news/')
+        elif tag == 'header':
+            self.header = True
+        elif tag == 'nav' and self.header:
+            self.header_nav = True
+        elif tag == 'h2' and self.main:
+            self.news_section = False
+            self.in_section_heading = True
         elif tag == 'base':
             self.base = attrs['href']
-        elif tag == 'li' and self.main:
+        elif tag == 'li' and self.main and self.news_section:
             self.item = []
         elif tag == 'a' and 'href' in attrs:
             resolved = urljoin(self.base, attrs['href'])
-            (self.links if self.main else self.nav_links).append(resolved)
+            if self.main:
+                self.links.append(resolved)
+                if self.in_section_heading and resolved == urljoin(self.base, 'news/'):
+                    self.news_section = True
+            elif self.header_nav and attrs.get('data-label') == 'community':
+                self.nav_links.append(resolved)
             if self.item is not None:
                 self.item.append(resolved)
 
@@ -59,8 +76,17 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == 'main':
             self.main = False
+        elif tag == 'header':
+            self.header = False
+            self.header_nav = False
+        elif tag == 'nav':
+            self.header_nav = False
+        elif tag == 'h2':
+            self.in_section_heading = False
         elif tag == 'li' and self.item is not None:
-            self.items.append(self.item)
+            if any(re.fullmatch(r'/[^/]+/news/\d{4}/\d{2}/\d{2}-.+\.html', value)
+                   for value in self.item):
+                self.items.append(self.item)
             self.item = None
 
     def require_links(self, *expected):
