@@ -33,7 +33,9 @@ MAX_DIRS = 2000
 MAX_PATH_DEPTH = 10
 APPROVED_HOST_GROUPS = {frozenset(("fiverays.ai", "www.fiverays.ai", "fiverays-ai.com", "www.fiverays-ai.com", "fiverays-ai.org", "www.fiverays-ai.org")), frozenset(("fiverays-ai.de", "www.fiverays-ai.de"))}
 MAX_MANIFEST = 2 * 1024 * 1024
-MAX_REDIRECTS = 1000
+MAX_REDIRECTS = 200
+MAX_REDIRECT_BYTES = 65536
+MAX_CADDY_CONFIG = 1024 * 1024
 KEEP_BACKUPS = 2
 MIN_FREE = 1024 * 1024 * 1024
 LANGUAGES = 'ar bn de en es fr hi id ja pt ru tr ur zh'.split()
@@ -161,7 +163,7 @@ def validate(target, revision):
         if routes.get(asset, {}).get('kind') != 'asset':
             raise ValueError(f'missing required health-check asset: {asset}')
     redirects = ('\n'.join(redirect_lines) + '\n').encode()
-    if (target / 'redirects.caddy').read_bytes() != redirects:
+    if len(redirects) > MAX_REDIRECT_BYTES or (target / 'redirects.caddy').read_bytes() != redirects:
         raise ValueError('redirect include does not match independently rendered safe rules')
     return redirects
 
@@ -191,7 +193,7 @@ def atomic_write(path, data):
 def require_active_roots():
     url = 'http://127.0.0.1:2019/config/apps/http/servers'
     data = subprocess.check_output(['/usr/bin/curl', '--fail', '--silent', '--show-error', '--noproxy', '*', '--max-time', '3', url], timeout=4)
-    if len(data) > 1024 * 1024:
+    if len(data) > MAX_CADDY_CONFIG:
         raise ValueError('unexpectedly large Caddy configuration')
     servers = json.loads(data)
     def roots(value):
@@ -206,11 +208,14 @@ def require_active_roots():
     groups = []
     for server in servers.values():
         for route in server.get('routes', []):
-            for matcher in route.get('match', []):
-                if matcher.get('host'):
-                    group = frozenset(matcher['host'])
-                    if group in APPROVED_HOST_GROUPS and list(roots(route)) == [str(LIVE)]:
-                        groups.append(group)
+            route_roots = list(roots(route))
+            host_matchers = [frozenset(m['host']) for m in route.get('match', []) if m.get('host')]
+            if not host_matchers and route_roots:
+                raise ValueError('unscoped live document root')
+            for group in host_matchers:
+                if group not in APPROVED_HOST_GROUPS or route_roots != [str(LIVE)]:
+                    raise ValueError('conflicting live Caddy host or root')
+                groups.append(group)
     if len(groups) != 2 or set(groups) != APPROVED_HOST_GROUPS:
         raise ValueError('live Caddy document roots do not match approved hosts and path')
 
@@ -248,6 +253,9 @@ def validate_caddy(redirects, approved_sha):
         inc.flush()
         cfg.write(original.replace(os.fsencode(REDIRECTS), os.fsencode(inc.name)))
         cfg.flush()
+        adapted = json.loads(subprocess.check_output(['/usr/bin/caddy', 'adapt', '--config', cfg.name, '--adapter', 'caddyfile'], timeout=20))
+        if len(json.dumps(adapted['apps']['http']['servers']).encode()) > MAX_CADDY_CONFIG:
+            raise ValueError('candidate Caddy configuration exceeds active size budget')
         run(['/usr/bin/caddy', 'validate', '--config', cfg.name, '--adapter', 'caddyfile'])
     return original
 
@@ -324,6 +332,7 @@ def main():
     signal.signal(signal.SIGTERM, interrupted)
     signal.signal(signal.SIGHUP, interrupted)
     signal.signal(signal.SIGALRM, interrupted)
+    signal.alarm(200)
     os.umask(0o077)
     if os.geteuid() != 0:
         raise RuntimeError('host deployment must run as root')
@@ -353,80 +362,76 @@ def main():
     key = f'builds/{revision}/{digest}.tar.gz'
     # The caller cannot select a bucket, output location, executable, or filesystem path.
     receipt = {'revision': revision, 'digest': digest, 'mode': mode, 'job': job, 'status': 'failed'}
-    if STATE.is_symlink() or STATE.stat().st_uid != 0 or stat.S_IMODE(STATE.stat().st_mode) != 0o700:
-        raise ValueError('unsafe deployment state directory')
-    with tempfile.TemporaryDirectory(prefix='receipt-', dir=STATE) as result:
-        signal.alarm(200)
-        try:
-            with (STATE / 'deploy.lock').open('w') as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                if LIVE.is_symlink() or not LIVE.is_dir() or REDIRECTS.is_symlink() or not REDIRECTS.is_file():
-                    raise ValueError('unexpected live path layout')
-                BACKUPS.mkdir(mode=0o700, exist_ok=True)
-                if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
-                    raise ValueError('unsafe backup root')
-                prune_backups()
-                if shutil.disk_usage(BACKUPS).free < MIN_FREE + MAX_TOTAL + MAX_ARCHIVE:
-                    raise ValueError('inadequate free disk space')
-                stage = BACKUPS / job
-                stage.mkdir(mode=0o700)
-                keep = False
+    try:
+        if STATE.is_symlink() or STATE.stat().st_uid != 0 or stat.S_IMODE(STATE.stat().st_mode) != 0o700:
+            raise ValueError('unsafe deployment state directory')
+        with (STATE / 'deploy.lock').open('w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if LIVE.is_symlink() or not LIVE.is_dir() or REDIRECTS.is_symlink() or not REDIRECTS.is_file():
+                raise ValueError('unexpected live path layout')
+            BACKUPS.mkdir(mode=0o700, exist_ok=True)
+            if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or stat.S_IMODE(BACKUPS.stat().st_mode) != 0o700:
+                raise ValueError('unsafe backup root')
+            prune_backups()
+            if shutil.disk_usage(BACKUPS).free < MIN_FREE + MAX_TOTAL + MAX_ARCHIVE:
+                raise ValueError('inadequate free disk space')
+            stage = BACKUPS / job
+            stage.mkdir(mode=0o700)
+            keep = False
+            try:
+                archive = stage / 'website.tar.gz'
+                meta = s3.head_object(Bucket=bucket, Key=key)
+                if not 0 < meta['ContentLength'] <= MAX_ARCHIVE:
+                    raise ValueError('archive size limit')
+                response = s3.get_object(Bucket=bucket, Key=key, IfMatch=meta['ETag'])
+                count = 0
+                body = response['Body']
                 try:
-                    archive = stage / 'website.tar.gz'
-                    meta = s3.head_object(Bucket=bucket, Key=key)
-                    if not 0 < meta['ContentLength'] <= MAX_ARCHIVE:
-                        raise ValueError('archive size limit')
-                    response = s3.get_object(Bucket=bucket, Key=key, IfMatch=meta['ETag'])
-                    count = 0
-                    body = response['Body']
-                    try:
-                        with archive.open('xb') as out:
-                            for chunk in body.iter_chunks(1024 * 1024):
-                                count += len(chunk)
-                                if count > MAX_ARCHIVE:
-                                    raise ValueError('download exceeds archive size limit')
-                                out.write(chunk)
-                    finally:
-                        body.close()
-                    if count != meta['ContentLength']:
-                        raise ValueError('download size mismatch')
-                    if sha256(archive) != digest:
-                        raise ValueError('archive checksum mismatch')
-                    extract(archive, stage)
-                    archive.unlink()
-                    redirects = validate(stage, revision)
-                    original = validate_caddy(redirects, config['caddyfile_sha256'])
-                    if mode == 'deploy':
-                        # Preserve both previous website and redirect include for administrator rollback.
-                        current_main(revision)
-                        keep = True
-                        sys.path.insert(0, '/usr/local/lib/fiverays-deploy')
-                        from check_live import check
-                        try:
-                            promote(stage, redirects, original, check)
-                        except PromotionRolledBack:
-                            keep = False
-                            raise
-                        # Deployment already passed health checks. If pruning fails,
-                        # leave backups intact and refuse new runs until it succeeds.
-                        try:
-                            prune_backups()
-                        except OSError as cleanup_error:
-                            print(f'Backup pruning needs administrator attention: {cleanup_error}', file=sys.stderr)
+                    with archive.open('xb') as out:
+                        for chunk in body.iter_chunks(1024 * 1024):
+                            count += len(chunk)
+                            if count > MAX_ARCHIVE:
+                                raise ValueError('download exceeds archive size limit')
+                            out.write(chunk)
                 finally:
-                    if not keep:
-                        shutil.rmtree(stage)
-                receipt['status'] = 'success'
-                print(f'{mode} complete for {revision}')
-        except Exception as exc:
-            receipt['status'] = 'failed'
-            # Details stay in the administrator's SSM log, not the public Actions log.
-            print(f'Deploy failed: {exc}', file=sys.stderr)
-        finally:
-            signal.alarm(0)
-            receipt_path = Path(result) / 'receipt.json'
-            receipt_path.write_text(json.dumps(receipt) + '\n')
-            s3.put_object(Bucket=bucket, Key=f'reports/{job}.json', Body=receipt_path.read_bytes(), ServerSideEncryption='AES256', ContentType='application/json')
+                    body.close()
+                if count != meta['ContentLength']:
+                    raise ValueError('download size mismatch')
+                if sha256(archive) != digest:
+                    raise ValueError('archive checksum mismatch')
+                extract(archive, stage)
+                archive.unlink()
+                redirects = validate(stage, revision)
+                original = validate_caddy(redirects, config['caddyfile_sha256'])
+                if mode == 'deploy':
+                    # Preserve both previous website and redirect include for administrator rollback.
+                    current_main(revision)
+                    keep = True
+                    sys.path.insert(0, '/usr/local/lib/fiverays-deploy')
+                    from check_live import check
+                    try:
+                        promote(stage, redirects, original, check)
+                    except PromotionRolledBack:
+                        keep = False
+                        raise
+                    # Deployment already passed health checks. If pruning fails,
+                    # leave backups intact and refuse new runs until it succeeds.
+                    try:
+                        prune_backups()
+                    except OSError as cleanup_error:
+                        print(f'Backup pruning needs administrator attention: {cleanup_error}', file=sys.stderr)
+            finally:
+                if not keep:
+                    shutil.rmtree(stage)
+            receipt['status'] = 'success'
+            print(f'{mode} complete for {revision}')
+    except Exception as exc:
+        receipt['status'] = 'failed'
+        # Details stay in the administrator's SSM log, not the public Actions log.
+        print(f'Deploy failed: {exc}', file=sys.stderr)
+    finally:
+        signal.alarm(0)
+        s3.put_object(Bucket=bucket, Key=f'reports/{job}.json', Body=(json.dumps(receipt) + '\n').encode(), ServerSideEncryption='AES256', ContentType='application/json')
     return 0 if receipt['status'] == 'success' else 1
 
 
