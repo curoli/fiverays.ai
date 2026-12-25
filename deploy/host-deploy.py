@@ -196,24 +196,30 @@ def require_active_roots():
     if len(data) > MAX_CADDY_CONFIG:
         raise ValueError('unexpectedly large Caddy configuration')
     servers = json.loads(data)
-    def roots(value):
+    def handlers(value):
         if isinstance(value, dict):
-            if value.get('handler') == 'vars' and 'root' in value:
-                yield value['root']
+            if value.get('handler') in ('vars', 'file_server'):
+                yield value
             for child in value.values():
-                yield from roots(child)
+                yield from handlers(child)
         elif isinstance(value, list):
             for child in value:
-                yield from roots(child)
+                yield from handlers(child)
     groups = []
     for server in servers.values():
         for route in server.get('routes', []):
-            route_roots = list(roots(route))
-            host_matchers = [frozenset(m['host']) for m in route.get('match', []) if m.get('host')]
-            if not host_matchers and route_roots:
-                raise ValueError('unscoped live document root')
-            for group in host_matchers:
-                if group not in APPROVED_HOST_GROUPS or route_roots != [str(LIVE)]:
+            relevant = list(handlers(route))
+            vars_roots = [h['root'] for h in relevant if h['handler'] == 'vars' and 'root' in h]
+            file_servers = [h for h in relevant if h['handler'] == 'file_server']
+            matchers = route.get('match', [])
+            if vars_roots or file_servers:
+                if not matchers or any(not m.get('host') for m in matchers):
+                    raise ValueError('unscoped live document root')
+            for matcher in matchers:
+                if not matcher.get('host'):
+                    continue
+                group = frozenset(matcher['host'])
+                if group not in APPROVED_HOST_GROUPS or vars_roots != [str(LIVE)] or not file_servers or any(h.get('root', '{http.vars.root}') not in (str(LIVE), '{http.vars.root}') for h in file_servers):
                     raise ValueError('conflicting live Caddy host or root')
                 groups.append(group)
     if len(groups) != 2 or set(groups) != APPROVED_HOST_GROUPS:

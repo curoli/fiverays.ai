@@ -77,6 +77,19 @@ class HostValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.validate(self.release, REVISION)
 
+    def test_active_root_matchers_and_overrides(self):
+        routes = [{'match': [{'host': sorted(group)}], 'handle': [{'handler': 'vars', 'root': str(m.LIVE)}, {'handler': 'file_server'}]} for group in m.APPROVED_HOST_GROUPS]
+        active = {'https': {'routes': routes}}
+        with patch.object(m.subprocess, 'check_output', side_effect=lambda *a, **k: json.dumps(active).encode()):
+            m.require_active_roots()
+            routes[0]['match'].append({'path': ['/*']})
+            with self.assertRaises(ValueError):
+                m.require_active_roots()
+            routes[0]['match'].pop()
+            routes[0]['handle'][1]['root'] = '/other'
+            with self.assertRaises(ValueError):
+                m.require_active_roots()
+
     def test_commented_import_fails(self):
         include = self.root / 'redirects.caddy'
         include.write_bytes(b'old')
