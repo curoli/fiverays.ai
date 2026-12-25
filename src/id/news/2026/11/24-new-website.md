@@ -1,6 +1,6 @@
 # Situs web baru kami
 
-24 November 2026
+Selasa, 2026-11-24
 
 Situs lama kami sudah tidak mencerminkan pekerjaan kami. Kami memperbaruinya untuk memperkenalkan alat pengembangan, gim, dan aplikasi eksperimental kami. Saat diluncurkan, proyek dan berita tersedia dalam bahasa Inggris dan Jerman.
 

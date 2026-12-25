@@ -1,10 +1,14 @@
 # Xieqi![](/assets/xieqi/app-icon.svg)
 
+Xieqi (协棋) est un jeu de stratégie sur plateau dont les pièces coopèrent et se soutiennent mutuellement. Il existe aussi sous forme d’application : jouez à deux sur le même appareil ou entraînez-vous contre l’ordinateur.
+
 Le moteur Rust applique les règles au jeu en ligne de commande et au prototype mobile Flutter. Chaque camp peut être joué par une personne ou par l’ordinateur, pour jouer à deux ou s’entraîner.
 
 Le prototype propose des exemples de coups, un aperçu des pièces de soutien et l’annulation d’un coup. Les parties sont enregistrées et restaurées sous forme de texte. Le dépôt contient les règles en plusieurs langues, dont le français.
 
-Nous préparons la sortie de Xieqi sur Android et iPhone.
+Xieqi est maintenant disponible en version bêta sur iPhone. Nous travaillons pour permettre les tests sur Android dans les prochains jours.
+
+[Tester Xieqi sur iPhone](../community/iphone-testers.html) · [Communauté](../community/)
 
 ## Captures d’écran
 

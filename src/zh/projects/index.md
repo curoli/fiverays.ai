@@ -11,7 +11,7 @@
     "name": "Xieqi",
     "relevance": 60,
     "slug": "xieqi",
-    "summary": "用 Rust 实现的协棋引擎，可在移动端或命令行中与真人或电脑对弈。"
+    "summary": "协棋（Xieqi）是一款策略棋类游戏，棋子之间相互配合、相互支援。它也有 App 版本：你可以在同一台设备上双人对弈，也可以独自与电脑对弈练习。"
   },
   {
     "name": "Rimbun",

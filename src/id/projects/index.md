@@ -11,7 +11,7 @@
     "name": "Xieqi",
     "relevance": 60,
     "slug": "xieqi",
-    "summary": "Mesin Rust untuk gim papan Xieqi (协棋) di perangkat seluler atau baris perintah."
+    "summary": "Xieqi (协棋) adalah gim papan strategi yang bidak-bidaknya bekerja sama dan saling mendukung. Xieqi juga tersedia sebagai aplikasi: bermain berdua di satu perangkat atau berlatih melawan komputer."
   },
   {
     "name": "Rimbun",

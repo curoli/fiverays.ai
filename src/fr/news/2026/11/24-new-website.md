@@ -1,6 +1,6 @@
 # Notre nouveau site
 
-24 novembre 2026
+mardi, 2026-11-24
 
 Notre ancien site ne reflétait plus nos activités. Nous l’avons refait pour présenter nos outils de développement, nos jeux et nos applications expérimentales. À son lancement, le nouveau site présentait nos projets et nos actualités en anglais et en allemand.
 

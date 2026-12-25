@@ -1,10 +1,14 @@
 # Xieqi![](/assets/xieqi/app-icon.svg)
 
+Xieqi (协棋) adalah gim papan strategi yang bidak-bidaknya bekerja sama dan saling mendukung. Xieqi juga tersedia sebagai aplikasi: bermain berdua di satu perangkat atau berlatih melawan komputer.
+
 Mesin Rust menjalankan aturan gim baris perintah dan prototipe seluler Flutter. Masing-masing pihak dapat dimainkan manusia atau komputer.
 
 Prototipe menyediakan contoh langkah, pratinjau bidak pendukung, dan fitur batal. Permainan dapat disimpan dan dipulihkan sebagai teks langkah. Repositori memuat aturan dalam berbagai bahasa.
 
-Kami sedang menyiapkan peluncuran Xieqi untuk Android dan iPhone.
+Xieqi kini dapat diuji coba dalam versi beta di iPhone. Kami sedang mengupayakan agar uji coba Android juga tersedia dalam beberapa hari mendatang.
+
+[Uji coba Xieqi di iPhone](../community/iphone-testers.html) · [Komunitas](../community/)
 
 ## Tangkapan layar
 

@@ -19,5 +19,6 @@ mkdir -- "$output"
 "$ryllis" --config src/ryllis.toml routes > "$output/routes.json"
 python3 deploy/redirects-to-caddy.py < "$output/routes.json" > "$output/redirects.caddy"
 python3 deploy/verify-release.py "$output/site" "$output/routes.json"
+python3 deploy/verify-content.py "$output/site" src
 git rev-parse HEAD > "$output/revision.txt"
 echo "Dry run complete; nothing deployed. Revision $(cat "$output/revision.txt")"

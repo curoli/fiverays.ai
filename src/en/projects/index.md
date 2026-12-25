@@ -6,7 +6,7 @@
     { "name": "Ryllis", "relevance": 70, "slug": "ryllis",
       "summary": "Ryllis builds multilingual static sites from Markdown and MiniJinja. It pairs translations by file path and can check links and report missing translations before you publish." },
     { "name": "Xieqi", "relevance": 60, "slug": "xieqi",
-      "summary": "Xieqi is a Rust engine for the board game Xieqi (协棋). You can play in a multilingual mobile prototype or from the command line, with human or computer players." },
+      "summary": "Xieqi (协棋) is a strategy board game in which pieces work together and support one another. It is also available as an app: play with another person on one device or practice against the computer." },
     { "name": "Rimbun", "relevance": 50, "slug": "rimbun",
       "summary": "Rimbun is an experimental platform for writing together. Readers can see a main version of a document and compare published alternatives section by section." },
     { "name": "Spreat", "relevance": 40, "slug": "spreat",

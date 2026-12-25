@@ -11,7 +11,7 @@
     "name": "Xieqi",
     "relevance": 60,
     "slug": "xieqi",
-    "summary": "Motor em Rust para o jogo Xieqi (协棋), jogável no protótipo móvel ou na linha de comandos contra uma pessoa ou o computador."
+    "summary": "Xieqi (协棋) é um jogo de tabuleiro de estratégia em que as peças cooperam e se apoiam mutuamente. Também existe como aplicação: joga com outra pessoa no mesmo dispositivo ou pratica contra o computador."
   },
   {
     "name": "Rimbun",

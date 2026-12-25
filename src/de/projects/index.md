@@ -6,7 +6,7 @@
     { "name": "Ryllis", "relevance": 70, "slug": "ryllis",
       "summary": "Ryllis erzeugt mehrsprachige statische Websites aus Markdown und MiniJinja. Es ordnet Übersetzungen anhand ihrer Dateipfade zu, prüft Links und meldet fehlende Übersetzungen vor der Veröffentlichung." },
     { "name": "Xieqi", "relevance": 60, "slug": "xieqi",
-      "summary": "Xieqi ist eine in Rust entwickelte Engine für das Brettspiel Xieqi (协棋). Im mehrsprachigen Mobilprototyp und auf der Kommandozeile können Menschen oder der Computer die beiden Seiten übernehmen." },
+      "summary": "Xieqi (协棋) ist ein strategisches Brettspiel, bei dem die Spielsteine zusammenarbeiten und sich gegenseitig unterstützen. Es gibt Xieqi auch als App: Du kannst zu zweit an einem Gerät oder allein gegen den Computer spielen." },
     { "name": "Rimbun", "relevance": 50, "slug": "rimbun",
       "summary": "Rimbun ist eine experimentelle Plattform zum gemeinsamen Schreiben. Leser können eine Hauptfassung ansehen und veröffentlichte Alternativen Abschnitt für Abschnitt vergleichen." },
     { "name": "Spreat", "relevance": 40, "slug": "spreat",
