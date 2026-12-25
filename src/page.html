@@ -133,9 +133,10 @@
         <img src="/assets/five-rays-ai-logo.svg" width="100" height="88" alt="">
       </a>
       <div class="menus">
-        <nav>
+        <nav class="primary-nav">
           <a href="/{{language}}/projects/" data-label="projects">Projects</a>
           <a href="/{{language}}/news/" data-label="news">News</a>
+          <a href="/{{language}}/community/" data-label="community">Community</a>
           <a href="/{{language}}/about/" data-label="about">About</a>
           <a href="/{{language}}/privacy/" data-label="privacy">Privacy notice</a>
         </nav>
@@ -156,25 +157,25 @@
   <script>
     // Use the same flags and language names as the Sanqi app.
     const languages = {
-      en: ["🇬🇧", "English", "Language", "Projects", "News", "Privacy notice", "Powered by", "About"],
-      de: ["🇩🇪", "Deutsch", "Sprache", "Projekte", "Aktuelles", "Datenschutzerklärung", "Erstellt mit", "Über uns"],
-      id: ["🇮🇩", "Bahasa Indonesia", "Bahasa", "Proyek", "Berita", "Pemberitahuan privasi", "Dibuat dengan", "Tentang kami"],
-      ar: ["🇸🇦", "العربية", "اللغة", "المشاريع", "الأخبار", "إشعار الخصوصية", "أُنشئ باستخدام", "نبذة عنا"],
-      zh: ["🇨🇳", "中文", "语言", "项目", "新闻", "隐私声明", "构建工具", "关于我们"],
-      es: ["🇪🇸", "Español", "Idioma", "Proyectos", "Noticias", "Aviso de privacidad", "Creado con", "Acerca de"],
-      tr: ["🇹🇷", "Türkçe", "Dil", "Projeler", "Haberler", "Gizlilik bildirimi", "Kullanılan araç", "Hakkımızda"],
-      hi: ["🇮🇳", "हिन्दी", "भाषा", "परियोजनाएँ", "समाचार", "गोपनीयता सूचना", "इसके साथ बनाया गया:", "हमारे बारे में"],
-      fr: ["🇫🇷", "Français", "Langue", "Projets", "Actualités", "Politique de confidentialité", "Créé avec", "À propos"],
-      bn: ["🇧🇩", "বাংলা", "ভাষা", "প্রকল্প", "সংবাদ", "গোপনীয়তা বিজ্ঞপ্তি", "সাইট তৈরির টুল:", "আমাদের সম্পর্কে"],
-      pt: ["🇵🇹", "Português", "Idioma", "Projetos", "Notícias", "Aviso de privacidade", "Criado com", "Sobre nós"],
-      ur: ["🇵🇰", "اردو", "زبان", "منصوبے", "خبریں", "رازداری کا نوٹس", "سائٹ بنانے کا ٹول:", "ہمارے بارے میں"],
-      ru: ["🇷🇺", "Русский", "Язык", "Проекты", "Новости", "Уведомление о конфиденциальности", "Создано с помощью", "О нас"],
-      ja: ["🇯🇵", "日本語", "言語", "プロジェクト", "ニュース", "プライバシー通知", "サイト生成ツール", "私たちについて"]
+      en: ["🇬🇧", "English", "Language", "Projects", "News", "Privacy notice", "Powered by", "About", "Community"],
+      de: ["🇩🇪", "Deutsch", "Sprache", "Projekte", "Aktuelles", "Datenschutzerklärung", "Erstellt mit", "Über uns", "Gemeinschaft"],
+      id: ["🇮🇩", "Bahasa Indonesia", "Bahasa", "Proyek", "Berita", "Pemberitahuan privasi", "Dibuat dengan", "Tentang kami", "Komunitas"],
+      ar: ["🇸🇦", "العربية", "اللغة", "المشاريع", "الأخبار", "إشعار الخصوصية", "أُنشئ باستخدام", "نبذة عنا", "المجتمع"],
+      zh: ["🇨🇳", "中文", "语言", "项目", "新闻", "隐私声明", "构建工具", "关于我们", "社区"],
+      es: ["🇪🇸", "Español", "Idioma", "Proyectos", "Noticias", "Aviso de privacidad", "Creado con", "Acerca de", "Comunidad"],
+      tr: ["🇹🇷", "Türkçe", "Dil", "Projeler", "Haberler", "Gizlilik bildirimi", "Kullanılan araç", "Hakkımızda", "Topluluk"],
+      hi: ["🇮🇳", "हिन्दी", "भाषा", "परियोजनाएँ", "समाचार", "गोपनीयता सूचना", "इसके साथ बनाया गया:", "हमारे बारे में", "समुदाय"],
+      fr: ["🇫🇷", "Français", "Langue", "Projets", "Actualités", "Politique de confidentialité", "Créé avec", "À propos", "Communauté"],
+      bn: ["🇧🇩", "বাংলা", "ভাষা", "প্রকল্প", "সংবাদ", "গোপনীয়তা বিজ্ঞপ্তি", "সাইট তৈরির টুল:", "আমাদের সম্পর্কে", "কমিউনিটি"],
+      pt: ["🇵🇹", "Português", "Idioma", "Projetos", "Notícias", "Aviso de privacidade", "Criado com", "Sobre nós", "Comunidade"],
+      ur: ["🇵🇰", "اردو", "زبان", "منصوبے", "خبریں", "رازداری کا نوٹس", "سائٹ بنانے کا ٹول:", "ہمارے بارے میں", "کمیونٹی"],
+      ru: ["🇷🇺", "Русский", "Язык", "Проекты", "Новости", "Уведомление о конфиденциальности", "Создано с помощью", "О нас", "Сообщество"],
+      ja: ["🇯🇵", "日本語", "言語", "プロジェクト", "ニュース", "プライバシー通知", "サイト生成ツール", "私たちについて", "コミュニティ"]
     };
 
-    const [flag, name, languageLabel, projects, news, privacy, poweredBy, about] =
+    const [flag, name, languageLabel, projects, news, privacy, poweredBy, about, community] =
       languages[document.documentElement.lang] ?? languages.en;
-    const labels = { projects, news, privacy, poweredBy, about };
+    const labels = { projects, news, privacy, poweredBy, about, community };
     for (const element of document.querySelectorAll("[data-label]")) {
       element.textContent = labels[element.dataset.label];
     }

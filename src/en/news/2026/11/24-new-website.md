@@ -1,6 +1,6 @@
 # Our new website
 
-24 November 2026
+Tuesday, 2026-11-24
 
 Our previous website had fallen out of date. We’ve rebuilt it to reflect what Five Rays AI is working on today, from developer tools and games to experimental applications. At launch, the new site featured our projects and updates in English and German.
 

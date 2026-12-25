@@ -11,7 +11,7 @@
     "name": "Xieqi",
     "relevance": 60,
     "slug": "xieqi",
-    "summary": "Mobil prototipten veya komut satırından oynanan Xieqi (协棋) için Rust motoru."
+    "summary": "Xieqi (协棋), taşların birlikte çalıştığı ve birbirini desteklediği stratejik bir masa oyunudur. Uygulaması da vardır: aynı cihazda iki kişi oynayabilir veya bilgisayara karşı tek başınıza alıştırma yapabilirsiniz."
   },
   {
     "name": "Rimbun",

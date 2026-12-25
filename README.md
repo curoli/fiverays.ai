@@ -34,6 +34,15 @@ check that every old URL returns one 301 with the same-language destination,
 and that each destination returns 200. Neither the builder nor the converter
 modifies a running server.
 
+## Localized news and community pages
+
+Store news articles at `src/<language>/news/YYYY/MM/DD-slug.md` with a
+localized level-one headline. Add the headline to the localized `headlines`
+maps on the homepage and news index; dates and weekdays are computed from the
+path and the newest article appears first automatically. When adding a community
+page, use matching paths in all 14 language directories. The build verifies the
+news headlines, dates and links as well as the localized Xieqi beta entry points.
+
 ## Automated build and dry run
 
 GitHub Actions runs **Website build and dry run** for pull requests, pushes to

@@ -1,10 +1,14 @@
 # Xieqi![](/assets/xieqi/app-icon.svg)
 
-Die Rust-Engine stellt die Regeln sowohl für das Kommandozeilenspiel als auch für den mit Flutter entwickelten Mobilprototyp bereit. Beide Seiten können von einem Menschen oder vom Computer gespielt werden. So lässt sich zu zweit spielen oder allein üben.
+Xieqi (协棋) ist ein strategisches Brettspiel, bei dem die Spielsteine zusammenarbeiten und sich gegenseitig unterstützen. Es gibt Xieqi auch als App: Du kannst zu zweit an einem Gerät oder allein gegen den Computer spielen.
 
-Der Mobilprototyp bietet Beispielzüge, eine Vorschau auf unterstützende Spielfiguren und eine Rückgängig-Funktion. Partien lassen sich als Zugtext speichern und wiederherstellen. Das Repository enthält die Spielregeln in mehreren Sprachen, darunter Deutsch und Englisch.
+Die in Rust entwickelte Engine stellt die Spielregeln sowohl für das Kommandozeilenspiel als auch für die mit Flutter entwickelte App bereit.
 
-Wir bereiten die Veröffentlichung von Xieqi für Android und iPhone vor.
+Die App bietet Beispielzüge, eine Vorschau auf unterstützende Spielfiguren und eine Rückgängig-Funktion. Partien lassen sich als Zugtext speichern und wiederherstellen. Das Repository enthält die Spielregeln in mehreren Sprachen, darunter Deutsch und Englisch.
+
+Die Beta-Version von Xieqi kann jetzt auf dem iPhone getestet werden. Wir arbeiten daran, dass der Test auch auf Android in den nächsten Tagen möglich wird.
+
+[Xieqi auf dem iPhone testen](../community/iphone-testers.html) · [Gemeinschaft](../community/)
 
 ## Screenshots
 

@@ -1,6 +1,6 @@
 # Yeni web sitemiz
 
-24 Kasım 2026
+Salı, 2026-11-24
 
 Eski sitemiz güncelliğini yitirmişti. Geliştirici araçlarımızı, oyunlarımızı ve deneysel uygulamalarımızı tanıtmak için siteyi yeniden yaptık. İlk yayında projeler ve haberler İngilizce ve Almanca sunuldu.
 

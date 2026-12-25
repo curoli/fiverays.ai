@@ -1,10 +1,14 @@
 # Xieqi![](/assets/xieqi/app-icon.svg)
 
+协棋（Xieqi）是一款策略棋类游戏，棋子之间相互配合、相互支援。它也有 App 版本：你可以在同一台设备上双人对弈，也可以独自与电脑对弈练习。
+
 Rust 引擎为命令行版和 Flutter 移动原型提供规则。双方均可由真人或电脑操控，既能双人对弈，也能独自练习。
 
 移动原型提供走法示例、支援棋子预览和悔棋功能，可将对局保存为走法文本并恢复。代码库提供多语言规则。
 
-我们正在为 Android 和 iPhone 版协棋（Xieqi）的发布做准备。
+现在可以在 iPhone 上体验 Xieqi 的测试版。我们正在努力争取在未来几天内开放 Android 测试。
+
+[在 iPhone 上测试 Xieqi](../community/iphone-testers.html) · [社区](../community/)
 
 ## 游戏截图
 

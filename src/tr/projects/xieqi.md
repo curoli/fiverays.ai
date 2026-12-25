@@ -1,10 +1,14 @@
 # Xieqi![](/assets/xieqi/app-icon.svg)
 
+Xieqi (协棋), taşların birlikte çalıştığı ve birbirini desteklediği stratejik bir masa oyunudur. Uygulaması da vardır: aynı cihazda iki kişi oynayabilir veya bilgisayara karşı tek başınıza alıştırma yapabilirsiniz.
+
 Rust motoru, komut satırı oyununa ve Flutter mobil prototipine aynı kuralları uygular. Her tarafı bir insan veya bilgisayar oynayabilir.
 
 Mobil prototip örnek hamleleri ve destek taşlarını gösterir, hamleleri geri alır ve oyunları hamle metni olarak kaydedip geri yükler. Kurallar depoda birden çok dilde bulunur.
 
-Xieqi’yi Android ve iPhone için yayımlamaya hazırlanıyoruz.
+Xieqi’nin iPhone beta sürümü artık test edilebilir. Android testini de önümüzdeki birkaç gün içinde başlatmak için çalışıyoruz.
+
+[iPhone’da Xieqi’yi test et](../community/iphone-testers.html) · [Topluluk](../community/)
 
 ## Ekran görüntüleri
 
