@@ -47,6 +47,19 @@ class ContentParserTest(unittest.TestCase):
           <a data-label="community" href="community/">Gemeinschaft</a></nav></details></header>''')
         self.assertEqual(secondary_only.nav_links, [])
 
+    def test_slofox_requires_four_linked_images_with_alt_text(self):
+        images = [f'<a href="{src}"><img src="{src}" alt="Screenshot {idx}"></a>'
+                  for idx, src in enumerate(MODULE.SLOFOX_SCREENS)]
+        def page(items):
+            return self.page('<base href="/de/projects/slofox.html"><main>'
+                             + ''.join(items) + '</main>')
+        page(images).require_slofox_screenshots()
+        for bad in [images[:-1], images + [images[0]], images[::-1],
+                    [images[0].replace('alt="Screenshot 0"', 'alt=""')] + images[1:],
+                    [images[0].replace('href="/assets/slofox/classic-talk.jpg"', 'href="/wrong.jpg"')] + images[1:]]:
+            with self.assertRaises(ValueError):
+                page(bad).require_slofox_screenshots()
+
 
 if __name__ == '__main__':
     unittest.main()

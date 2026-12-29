@@ -117,6 +117,42 @@
       aspect-ratio: auto 660 / 1434;
       border-radius: .35rem;
     }
+    /* Slofox screenshot pairs; stack on narrow phones, no cropping.
+       Exact asset selectors avoid affecting other project lists. */
+    main ul:has(a[href="/assets/slofox/classic-talk.jpg"]),
+    main ul:has(a[href="/assets/slofox/shorts-talk.jpg"]) {
+      display: grid;
+      gap: 1.25rem;
+      padding: 0;
+      list-style: none;
+      max-inline-size: 68rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    }
+    main ul:has(a[href="/assets/slofox/shorts-talk.jpg"]) {
+      max-inline-size: 48rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    }
+    main ul:has(a[href^="/assets/slofox/"]) li {
+      min-inline-size: 0;
+    }
+    main ul:has(a[href^="/assets/slofox/"]) li > strong {
+      display: block;
+      margin-block-end: .4rem;
+      font-size: 1.1rem;
+    }
+    main ul:has(a[href^="/assets/slofox/"]) li > a {
+      display: block;
+    }
+    main a[href^="/assets/slofox/"][href$=".jpg"] img {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      border-radius: .35rem;
+      aspect-ratio: auto 16 / 9;
+    }
+    main a[href^="/assets/slofox/shorts-"][href$=".jpg"] img {
+      aspect-ratio: auto 9 / 16;
+    }
     main img[src="/assets/oliver.jpg"] {
       inline-size: min(100%, 24rem);
       aspect-ratio: auto 3 / 4;
