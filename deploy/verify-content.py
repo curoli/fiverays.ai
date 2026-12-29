@@ -25,6 +25,7 @@ WEEKDAYS = {
 }
 BETA = 'https://testflight.apple.com/join/uafHyyQZ'
 ARTICLE = 'news/2026/12/25-xieqi-iphone-beta.html'
+SLOFOX_SCREENS = tuple(f'/assets/slofox/{name}.jpg' for name in ('classic-talk', 'classic-demo', 'shorts-talk', 'shorts-demo'))
 
 
 class Page(HTMLParser):
@@ -37,6 +38,8 @@ class Page(HTMLParser):
         self.news_section = False
         self.in_section_heading = False
         self.links = []
+        self.images = []
+        self.main_link = None
         self.nav_links = []
         self.items = []
         self.item = None
@@ -62,6 +65,7 @@ class Page(HTMLParser):
             resolved = urljoin(self.base, attrs['href'])
             if self.main:
                 self.links.append(resolved)
+                self.main_link = resolved
                 if self.in_section_heading and resolved == urljoin(self.base, 'news/'):
                     self.news_section = True
             elif self.header_nav and attrs.get('data-label') == 'community':
@@ -69,12 +73,17 @@ class Page(HTMLParser):
             if self.item is not None:
                 self.item.append(resolved)
 
+        elif tag == 'img' and self.main and 'src' in attrs:
+            self.images.append((urljoin(self.base, attrs['src']), attrs.get('alt', ''), self.main_link))
+
     def handle_data(self, data):
         if self.item is not None:
             self.item.append(data)
 
     def handle_endtag(self, tag):
-        if tag == 'main':
+        if tag == 'a':
+            self.main_link = None
+        elif tag == 'main':
             self.main = False
         elif tag == 'header':
             self.header = False
@@ -89,6 +98,14 @@ class Page(HTMLParser):
                 self.items.append(self.item)
             self.item = None
 
+    def require_slofox_screenshots(self):
+        pictures = [item for item in self.images if item[0].startswith('/assets/slofox/')]
+        if tuple(src for src, _, _ in pictures) != SLOFOX_SCREENS:
+            raise ValueError(f'{self.base}: expected exactly four ordered Slofox screenshots')
+        for src, alt, link in pictures:
+            if not alt.strip() or link != src or self.links.count(src) != 1:
+                raise ValueError(f'{self.base}: screenshot requires alt text and its own full-size link: {src}')
+
     def require_links(self, *expected):
         for link in expected:
             if link not in self.links:
@@ -101,7 +118,7 @@ def verify(site, source):
         pages = {
             name: Page(site / lang / name)
             for name in ('index.html', 'news/index.html', 'community/index.html',
-                         'community/iphone-testers.html', 'projects/xieqi.html', ARTICLE)
+                         'community/iphone-testers.html', 'projects/xieqi.html', 'projects/slofox.html', ARTICLE)
         }
         community = prefix + 'community/'
         guide = community + 'iphone-testers.html'
@@ -117,6 +134,12 @@ def verify(site, source):
                                                             prefix + 'privacy/offline-apps.html',
                                                             'mailto:xieqi@fiverays.ai')
         pages['projects/xieqi.html'].require_links(guide, community)
+        pages['projects/slofox.html'].require_slofox_screenshots()
+        if not (source / lang / 'projects/slofox.md').is_file():
+            raise ValueError(f'{lang}: missing actual Slofox source translation')
+        for asset in SLOFOX_SCREENS:
+            if not (site / asset.lstrip('/')).is_file():
+                raise ValueError(f'missing published screenshot {asset}')
         pages[ARTICLE].require_links(BETA, guide, game, community, prefix + 'news/')
         for name in ('community/index.html', 'community/iphone-testers.html', ARTICLE):
             if pages[name].links.count(BETA) != 1:
@@ -147,7 +170,7 @@ def verify(site, source):
                 if (target not in item or not ''.join(item).startswith(label)
                         or ''.join(item[item.index(target) + 1:]) != headline):
                     raise ValueError(f'{lang}/{name}: bad headline, date, order or link for {target}')
-    print(f'Verified community, beta and chronological news listings in all {len(WEEKDAYS)} languages.')
+    print(f'Verified community, beta, Slofox screenshots and chronological news listings in all {len(WEEKDAYS)} languages.')
 
 
 if __name__ == '__main__':
