@@ -47,17 +47,25 @@ class ContentParserTest(unittest.TestCase):
           <a data-label="community" href="community/">Gemeinschaft</a></nav></details></header>''')
         self.assertEqual(secondary_only.nav_links, [])
 
-    def test_youtube_channel_is_linked_from_primary_navigation_and_footer(self):
-        link = f'<a href="{MODULE.YOUTUBE}">YouTube</a>'
-        header = '<header><nav class="primary-nav">' + link + '</nav></header>'
-        footer = '<footer>' + link + '</footer>'
-        self.page(header + footer).require_youtube_links()
-        for bad in [header, footer, header + footer.replace(MODULE.YOUTUBE, 'https://www.youtube.com/'),
-                    header.replace('primary-nav', 'secondary-nav') + footer,
-                    header + '<main>' + link + '</main>',
-                    header + footer.replace(link, link * 2)]:
-            with self.assertRaises(ValueError):
-                self.page(bad).require_youtube_links()
+    def test_social_links_from_primary_navigation_and_footer(self):
+        links = {name: f'<a href="{url}">{name}</a>' for name, url in MODULE.SOCIAL_LINKS.items()}
+        all_links = ''.join(links.values())
+        header = '<header><nav class="primary-nav">' + all_links + '</nav></header>'
+        footer = '<footer>' + all_links + '</footer>'
+        self.page(header + footer).require_social_links()
+        for name, link in links.items():
+            url = MODULE.SOCIAL_LINKS[name]
+            for bad in [
+                header.replace(link, '') + footer,
+                header + footer.replace(link, ''),
+                header + footer.replace(url, 'https://example.com/'),
+                header.replace(link, '') + '<header><nav class="secondary-nav">' + link + '</nav></header>' + footer,
+                header + '<main>' + link + '</main>' + footer.replace(link, ''),
+                header.replace(link, link * 2) + footer,
+                header + footer.replace(link, link * 2),
+            ]:
+                with self.subTest(name=name, html=bad), self.assertRaises(ValueError):
+                    self.page(bad).require_social_links()
 
     def test_slofox_requires_four_linked_images_with_alt_text(self):
         images = [f'<a href="{src}"><img src="{src}" alt="Screenshot {idx}"></a>'

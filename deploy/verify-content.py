@@ -24,7 +24,10 @@ WEEKDAYS = {
     'zh': '星期一 星期二 星期三 星期四 星期五 星期六 星期日',
 }
 BETA = 'https://testflight.apple.com/join/uafHyyQZ'
-YOUTUBE = 'https://www.youtube.com/@FiveRaysAI'
+SOCIAL_LINKS = {
+    'YouTube': 'https://www.youtube.com/@FiveRaysAI',
+    'Instagram': 'https://www.instagram.com/fiveraysai/',
+}
 ARTICLE = 'news/2026/12/25-xieqi-iphone-beta.html'
 SLOFOX_SCREENS = tuple(f'/assets/slofox/{name}.jpg' for name in ('classic-talk', 'classic-demo', 'shorts-talk', 'shorts-demo'))
 
@@ -43,8 +46,8 @@ class Page(HTMLParser):
         self.images = []
         self.main_link = None
         self.nav_links = []
-        self.youtube_nav = 0
-        self.youtube_footer = 0
+        self.social_nav = []
+        self.social_footer = []
         self.items = []
         self.item = None
         self.feed(path.read_text(encoding='utf-8'))
@@ -76,9 +79,10 @@ class Page(HTMLParser):
                     self.news_section = True
             elif self.header_nav and attrs.get('data-label') == 'community':
                 self.nav_links.append(resolved)
-            if resolved == YOUTUBE:
-                self.youtube_nav += int(self.header_nav)
-                self.youtube_footer += int(self.footer)
+            if self.header_nav:
+                self.social_nav.append(resolved)
+            if self.footer:
+                self.social_footer.append(resolved)
             if self.item is not None:
                 self.item.append(resolved)
 
@@ -109,9 +113,10 @@ class Page(HTMLParser):
                 self.items.append(self.item)
             self.item = None
 
-    def require_youtube_links(self):
-        if (self.youtube_nav, self.youtube_footer) != (1, 1):
-            raise ValueError(f'{self.base}: expected one YouTube channel link in the primary navigation and footer')
+    def require_social_links(self):
+        for name, url in SOCIAL_LINKS.items():
+            if (self.social_nav.count(url), self.social_footer.count(url)) != (1, 1):
+                raise ValueError(f'{self.base}: expected one {name} link in the primary navigation and footer')
 
     def require_slofox_screenshots(self):
         pictures = [item for item in self.images if item[0].startswith('/assets/slofox/')]
@@ -132,7 +137,7 @@ def verify(site, source):
         prefix = f'/{lang}/'
         for path in (source / lang).rglob('*.md'):
             rendered = site / lang / path.relative_to(source / lang).with_suffix('.html')
-            Page(rendered).require_youtube_links()
+            Page(rendered).require_social_links()
         pages = {
             name: Page(site / lang / name)
             for name in ('index.html', 'news/index.html', 'community/index.html',
@@ -188,7 +193,7 @@ def verify(site, source):
                 if (target not in item or not ''.join(item).startswith(label)
                         or ''.join(item[item.index(target) + 1:]) != headline):
                     raise ValueError(f'{lang}/{name}: bad headline, date, order or link for {target}')
-    print(f'Verified YouTube links, community, beta, Slofox screenshots and chronological news listings in all {len(WEEKDAYS)} languages.')
+    print(f'Verified YouTube and Instagram links, community, beta, Slofox screenshots and chronological news listings in all {len(WEEKDAYS)} languages.')
 
 
 if __name__ == '__main__':
